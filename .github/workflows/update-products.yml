@@ -29,7 +29,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -A products sitemap.xml
+          git add -A products sitemap.xml index.html
           if ! git diff --cached --quiet; then
             git commit -m 'Auto-update product search pages'
             git push
