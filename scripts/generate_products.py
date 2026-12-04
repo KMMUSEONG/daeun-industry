@@ -91,9 +91,50 @@ def page(p, filename):
 <a class="call" href="tel:+821038236637">제품 문의하기 · 010-3823-6637</a></article></div></main>
 <footer>© 대운산업 · Daeun Industry</footer></body></html>'''
 
+
+def update_homepage(products):
+    index = ROOT / 'index.html'
+    source = index.read_text(encoding='utf-8')
+
+    start = '<!-- PRODUCT_LINKS_START -->'
+    end = '<!-- PRODUCT_LINKS_END -->'
+
+    if start not in source or end not in source:
+        print('메인 홈페이지 제품 링크 영역 준비 중')
+        return
+
+    items = []
+    for p in products:
+        filename = product_file(p)
+        name = p.get('name_ko') or p.get('name_ja') or '제품'
+        name_ja = p.get('name_ja') or name
+        spec = p.get('spec_ko') or ''
+        spec_ja = p.get('spec_ja') or spec
+
+        items.append(
+            f'<li><a href="./products/{esc(filename)}" '
+            f'data-ko="{esc(name)}" '
+            f'data-ja="{esc(name_ja)}">{esc(name)}</a>'
+            + (
+                f'<span data-ko="{esc(spec)}" '
+                f'data-ja="{esc(spec_ja)}">{esc(spec)}</span>'
+                if spec else ''
+            )
+            + '</li>'
+        )
+
+    before, rest = source.split(start, 1)
+    _, after = rest.split(end, 1)
+
+    updated = before + start + '\n' + '\n'.join(items) + '\n' + end + after
+    index.write_text(updated, encoding='utf-8')
+    print('메인 홈페이지 제품 링크 갱신 완료')
+
+
 def main():
     products = fetch_products()
     output = ROOT / 'products'
+
     output.mkdir(exist_ok=True)
     generated = set()
     for p in products:
@@ -102,9 +143,13 @@ def main():
             raise RuntimeError('중복 제품 ID가 발견되었습니다.')
         generated.add(filename)
         (output / filename).write_text(page(p, filename), encoding='utf-8')
+ 
     for old in output.glob('*.html'):
         if old.name not in generated:
             old.unlink()
+
+    update_homepage(products)
+
     links = [SITE] + [SITE + 'products/' + urllib.parse.quote(name) for name in sorted(generated)]
     lines = ['<?xml version="1.0" encoding="UTF-8"?>','<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     lines += ['  <url><loc>' + esc(url) + '</loc></url>' for url in links]
