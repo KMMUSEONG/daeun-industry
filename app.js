@@ -35,10 +35,77 @@ function encodePhotoPaths(paths){return paths.length?paths.length===1?paths[0]:J
 function imageUrl(path){if(!path)return '';return base+'/storage/v1/object/public/product-images/'+path.split('/').map(encodeURIComponent).join('/')}
 let detailProduct=null,detailIndex=0,editingPhotos=[];
 // 익명 방문/조회 집계: 개인식별정보·쿠키를 저장하지 않으며 통계 설치 전에는 조용히 건너뜁니다.
+
+const analyticsPending=new Set();
+
 async function trackEvent(eventType,productId=null){
  if(!configured||!['page_view','product_view'].includes(eventType))return;
- try{await request('/rest/v1/rpc/record_site_event',{method:'POST',body:{p_event_type:eventType,p_product_id:productId}})}catch(e){console.debug('통계 미설정 또는 기록 실패:',e.message)}
+
+ try{
+  if(localStorage.getItem('daeun_analytics_excluded')==='1')return;
+ }catch{}
+
+ if(isAdmin)return;
+ if(session&&await authenticate())return;
+
+ const today=new Date(Date.now()+9*60*60*1000)
+  .toISOString().slice(0,10);
+
+ const storageKey='daeun_daily_analytics';
+ const eventKey=eventType==='page_view'
+  ?'page_view'
+  :'product_view_'+String(productId);
+
+ const pendingKey=today+'_'+eventKey;
+
+ function readDaily(){
+  try{
+   const data=JSON.parse(localStorage.getItem(storageKey)||'null');
+   if(data&&data.date===today&&Array.isArray(data.events))return data;
+  }catch{}
+  return {date:today,events:[]};
+ }
+
+ async function recordOnce(){
+  if(isAdmin)return;
+
+  try{
+   if(localStorage.getItem('daeun_analytics_excluded')==='1')return;
+  }catch{}
+
+  if(readDaily().events.includes(eventKey))return;
+
+  await request('/rest/v1/rpc/record_site_event',{
+   method:'POST',
+   body:{
+    p_event_type:eventType,
+    p_product_id:productId
+   }
+  });
+
+  try{
+   const daily=readDaily();
+   if(!daily.events.includes(eventKey))daily.events.push(eventKey);
+   localStorage.setItem(storageKey,JSON.stringify(daily));
+  }catch{}
+ }
+
+ if(analyticsPending.has(pendingKey))return;
+ analyticsPending.add(pendingKey);
+
+ try{
+  if(navigator.locks){
+   await navigator.locks.request('daeun_analytics_lock',recordOnce);
+  }else{
+   await recordOnce();
+  }
+ }catch(e){
+  console.debug('방문 기록 실패:',e.message);
+ }finally{
+  analyticsPending.delete(pendingKey);
+ }
 }
+
 
 async function loadAnalytics(){
  if(!isAdmin)return;
@@ -47,9 +114,57 @@ async function loadAnalytics(){
  const table=$('analyticsProducts');
  const message=$('analyticsStatus');
 
- root.replaceChildren();
- table.replaceChildren();
- message.textContent='방문 통계를 불러오는 중입니다...';
+
+root.replaceChildren();
+table.replaceChildren();
+message.textContent='방문 통계를 불러오는 중입니다...';
+
+const oldSetting=$('analyticsExcludeSetting');
+if(oldSetting)oldSetting.remove();
+
+const setting=make('div');
+setting.id='analyticsExcludeSetting';
+setting.style.cssText='padding:14px;margin:12px 0;background:#f0f7f2;border:1px solid #d8e8dc;border-radius:10px';
+
+const settingLabel=make('label');
+settingLabel.style.cssText='display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer;color:#276449';
+
+const excludeCheck=make('input');
+excludeCheck.type='checkbox';
+excludeCheck.style.cssText='width:18px;height:18px;accent-color:#276449';
+
+try{
+ excludeCheck.checked=localStorage.getItem('daeun_analytics_excluded')==='1';
+}catch{}
+
+const settingText=make('span','','이 브라우저의 방문 집계 제외');
+const settingHint=make('p');
+settingHint.style.cssText='font-size:12px;color:#64776a;margin:8px 0 0;line-height:1.6';
+
+function updateExcludeHint(){
+ settingHint.textContent=excludeCheck.checked
+  ?'집계 제외 중입니다. 로그아웃 상태에서도 이 브라우저의 방문은 기록되지 않습니다.'
+  :'관리자 로그인 상태는 자동으로 제외됩니다. 로그아웃 상태의 방문은 일반 방문으로 집계됩니다.';
+}
+
+excludeCheck.onchange=()=>{
+ try{
+  localStorage.setItem(
+   'daeun_analytics_excluded',
+   excludeCheck.checked?'1':'0'
+  );
+  updateExcludeHint();
+ }catch{
+  excludeCheck.checked=!excludeCheck.checked;
+  settingHint.textContent='브라우저 설정을 저장하지 못했습니다.';
+ }
+};
+
+settingLabel.append(excludeCheck,settingText);
+setting.append(settingLabel,settingHint);
+root.before(setting);
+updateExcludeHint();
+
 
  try{
   const DAY=86400000;
@@ -226,8 +341,8 @@ async function loadAnalytics(){
   tbl.append(tbody);
   table.append(heading,total,tbl);
 
-  message.textContent=
-   '한국 시간 기준으로 집계합니다. 월간 통계는 매월 1일 자정부터 새롭게 집계되며 기존 기록은 삭제하지 않습니다. 새로고침 및 중복 방문이 포함될 수 있습니다.';
+ message.textContent=
+ '한국 시간 기준으로 집계합니다. 변경 이후 동일 브라우저의 방문 및 동일 제품 조회는 하루 1회만 집계하며 관리자 로그인 상태의 방문은 제외합니다. 월간 통계는 매월 1일부터 새롭게 집계됩니다. 기존 기록은 보존됩니다.';
 
  }catch(e){
   message.textContent='방문 통계를 불러오지 못했습니다. ('+e.message+')';
