@@ -85,7 +85,25 @@ function render(){
    img.onerror=()=>{photo.replaceChildren(make('span','',lang==='ko'?'사진 준비 중':'写真準備中'))};photo.append(img);
    if(paths.length>1)photo.append(make('span','photo-count',paths.length+(lang==='ko'?'장':'枚')));
   }else photo.textContent=lang==='ko'?'제품 사진 준비 중':'製品写真 準備中';
-  const content=make('div','content');content.append(make('h3','',productName(p)));
+
+const content=make('div','content');
+const heading=make('h3');
+const productLink=make('a','',productName(p));
+
+productLink.href='./products/'+encodeURIComponent(p.id)+'.html';
+productLink.style.color='inherit';
+productLink.style.textDecoration='none';
+
+productLink.onclick=e=>{
+  if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();
+  e.stopPropagation();
+  openDetail(p);
+};
+
+heading.append(productLink);
+content.append(heading);
+
 const spec=p['spec_'+lang]||p.spec_ko;if(spec)content.append(make('p','spec',(lang==='ko'?'전체 제품 규격: ':'製品全体サイズ：')+spec));
   const potSpec=p['pot_spec_'+lang]||p.pot_spec_ko;if(potSpec)content.append(make('p','spec',(lang==='ko'?'개별 포트 규격: ':'各ポットサイズ：')+potSpec));
     // 검색용 제품 페이지는 GitHub와 사이트맵에 유지하며, 목록에서는 중복 링크를 숨깁니다.
