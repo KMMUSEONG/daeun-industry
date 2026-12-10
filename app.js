@@ -39,29 +39,201 @@ async function trackEvent(eventType,productId=null){
  if(!configured||!['page_view','product_view'].includes(eventType))return;
  try{await request('/rest/v1/rpc/record_site_event',{method:'POST',body:{p_event_type:eventType,p_product_id:productId}})}catch(e){console.debug('통계 미설정 또는 기록 실패:',e.message)}
 }
+
 async function loadAnalytics(){
  if(!isAdmin)return;
- const root=$('analyticsSummary'),table=$('analyticsProducts'),message=$('analyticsStatus');
- root.replaceChildren();table.replaceChildren();message.textContent='방문 통계를 불러오는 중입니다...';
+
+ const root=$('analyticsSummary');
+ const table=$('analyticsProducts');
+ const message=$('analyticsStatus');
+
+ root.replaceChildren();
+ table.replaceChildren();
+ message.textContent='방문 통계를 불러오는 중입니다...';
+
  try{
-  const since=new Date(Date.now()-30*86400000).toISOString();
-  const events=await request('/rest/v1/site_events?select=event_type,product_id,created_at&created_at=gte.'+encodeURIComponent(since)+'&order=created_at.desc&limit=10000',{auth:true});
-  const today=new Date();const dayKey=d=>new Date(d).toLocaleDateString('en-CA');
-  const todayKey=dayKey(today),todayViews=events.filter(e=>e.event_type==='page_view'&&dayKey(e.created_at)===todayKey).length;
-  const pageViews=events.filter(e=>e.event_type==='page_view').length;
-  const productViews=events.filter(e=>e.event_type==='product_view');
-  for(const [label,count] of [['오늘 페이지 방문',todayViews],['최근 30일 페이지 방문',pageViews],['최근 30일 제품 조회',productViews.length]]){
-   const card=make('div','analytics-stat'),strong=make('strong','',count.toLocaleString('ko-KR')),span=make('span','',label);card.append(strong,span);root.append(card);
+  const DAY=86400000;
+  const KST=9*60*60*1000;
+  const now=new Date();
+
+  const dayKey=d=>new Date(
+   new Date(d).getTime()+KST
+  ).toISOString().slice(0,10);
+
+  const todayKey=dayKey(now);
+  const yesterdayKey=dayKey(now.getTime()-DAY);
+  const weekKey=dayKey(now.getTime()-6*DAY);
+  const monthKey=todayKey.slice(0,7);
+  const monthStart=monthKey+'-01';
+
+  const startKey=weekKey<monthStart?weekKey:monthStart;
+  const since=new Date(startKey+'T00:00:00+09:00').toISOString();
+
+  const events=[];
+  const batchSize=500;
+  let offset=0;
+
+  while(true){
+   const batch=await request(
+    '/rest/v1/site_events?select=event_type,product_id,created_at'
+    +'&created_at=gte.'+encodeURIComponent(since)
+    +'&created_at=lte.'+encodeURIComponent(now.toISOString())
+    +'&order=created_at.desc'
+    +'&limit='+batchSize
+    +'&offset='+offset,
+    {auth:true}
+   );
+
+   if(!Array.isArray(batch))throw Error('통계 데이터 확인 실패');
+   if(!batch.length)break;
+   events.push(...batch);
+   offset+=batch.length;
   }
-  const counts=new Map();for(const e of productViews){const k=String(e.product_id);counts.set(k,(counts.get(k)||0)+1)}
-  const heading=make('h4','','제품별 상세보기 조회 수 (최근 30일)'),tbl=make('table'),thead=make('thead'),tr=make('tr');
-  tr.append(make('th','','제품명'),make('th','','조회 수'));thead.append(tr);tbl.append(thead);
-  const tbody=make('tbody');const rows=products.map(p=>({name:p.name_ko||p.name_ja||'제품',count:counts.get(String(p.id))||0})).sort((a,b)=>b.count-a.count);
-  for(const item of rows){const row=make('tr');row.append(make('td','',item.name),make('td','',item.count.toLocaleString('ko-KR')+'회'));tbody.append(row)}
-  tbl.append(tbody);table.append(heading,tbl);
-  message.textContent=events.length===10000?'최근 30일 중 최대 10,000건만 표시됩니다. 더 많은 데이터는 별도 집계가 필요합니다.':'중복 방문 및 자동화된 접근이 포함될 수 있는 참고용 수치입니다.';
- }catch(e){message.textContent='방문 통계 설정이 아직 완료되지 않았습니다. 제공된 supabase-analytics.sql을 Supabase에서 실행해 주세요. ('+e.message+')'}
+
+  const pageViews=events.filter(e=>e.event_type==='page_view');
+
+  const todayViews=pageViews.filter(
+   e=>dayKey(e.created_at)===todayKey
+  ).length;
+
+  const yesterdayViews=pageViews.filter(
+   e=>dayKey(e.created_at)===yesterdayKey
+  ).length;
+
+  const weekViews=pageViews.filter(
+   e=>dayKey(e.created_at)>=weekKey
+  ).length;
+
+  const monthViews=pageViews.filter(
+   e=>dayKey(e.created_at).slice(0,7)===monthKey
+  ).length;
+
+  root.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';
+
+  const stats=[
+   ['오늘 방문',todayViews,todayKey],
+   ['어제 방문',yesterdayViews,yesterdayKey],
+   ['최근 7일 방문',weekViews,weekKey+' ~ '+todayKey],
+   ['이번 달 방문',monthViews,monthStart+' ~ 현재']
+  ];
+
+  for(const [label,count,period] of stats){
+   const card=make('div','analytics-stat');
+   const title=make('span','',label);
+   const number=make('strong','',count.toLocaleString('ko-KR')+'회');
+   const date=make('span','',period);
+
+   number.style.color='#276449';
+   number.style.margin='5px 0';
+   date.style.display='block';
+   date.style.fontSize='11px';
+
+   card.append(title,number,date);
+   root.append(card);
+  }
+
+  const chartTitle=make('h4','','최근 7일 방문 현황');
+  chartTitle.style.margin='24px 0 12px';
+
+  const chart=make('div');
+  chart.style.cssText='display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;padding:14px 8px;background:#f6faf7;border-radius:10px';
+
+  const daily=[];
+
+  for(let i=6;i>=0;i--){
+   const date=dayKey(now.getTime()-i*DAY);
+   const count=pageViews.filter(
+    e=>dayKey(e.created_at)===date
+   ).length;
+
+   daily.push({date,count});
+  }
+
+  const max=Math.max(1,...daily.map(d=>d.count));
+
+  for(const item of daily){
+   const col=make('div');
+   col.style.cssText='display:flex;flex-direction:column;align-items:center;min-width:0';
+
+   const barArea=make('div');
+   barArea.style.cssText='height:115px;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center';
+
+   const number=make('span','',String(item.count));
+   number.style.cssText='font-size:12px;font-weight:700;color:#276449;margin-bottom:4px';
+
+   const bar=make('div');
+   bar.style.cssText='width:65%;max-width:42px;background:#4c9270;border-radius:5px 5px 0 0;height:'+(item.count/max*85)+'px';
+
+   const date=make('span','',item.date.slice(5).replace('-','/'));
+   date.style.cssText='font-size:11px;color:#64776a;margin-top:7px';
+
+   barArea.append(number,bar);
+   col.append(barArea,date);
+   chart.append(col);
+  }
+
+  table.append(chartTitle,chart);
+
+  const productViews=events.filter(
+   e=>e.event_type==='product_view'
+   &&dayKey(e.created_at).slice(0,7)===monthKey
+  );
+
+  const counts=new Map();
+
+  for(const e of productViews){
+   const k=String(e.product_id);
+   counts.set(k,(counts.get(k)||0)+1);
+  }
+
+  const heading=make('h4','','이번 달 제품별 상세보기 조회 수');
+  heading.style.margin='24px 0 8px';
+
+  const total=make('p','analytics-hint',
+   '이번 달 전체 제품 조회: '+productViews.length.toLocaleString('ko-KR')+'회'
+  );
+
+  const tbl=make('table');
+  const thead=make('thead');
+  const tr=make('tr');
+
+  tr.append(
+   make('th','','제품명'),
+   make('th','','조회 수')
+  );
+
+  thead.append(tr);
+  tbl.append(thead);
+
+  const tbody=make('tbody');
+
+  const rows=products.map(p=>({
+   name:p.name_ko||p.name_ja||'제품',
+   count:counts.get(String(p.id))||0
+  })).sort((a,b)=>b.count-a.count);
+
+  for(const item of rows){
+   const row=make('tr');
+
+   row.append(
+    make('td','',item.name),
+    make('td','',item.count.toLocaleString('ko-KR')+'회')
+   );
+
+   tbody.append(row);
+  }
+
+  tbl.append(tbody);
+  table.append(heading,total,tbl);
+
+  message.textContent=
+   '한국 시간 기준으로 집계합니다. 월간 통계는 매월 1일 자정부터 새롭게 집계되며 기존 기록은 삭제하지 않습니다. 새로고침 및 중복 방문이 포함될 수 있습니다.';
+
+ }catch(e){
+  message.textContent='방문 통계를 불러오지 못했습니다. ('+e.message+')';
+ }
 }
+
 
 function productName(p){return p['name_'+lang]||p.name_ko||''}
 function productCategory(p){
