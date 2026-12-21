@@ -31,7 +31,7 @@ dialog::backdrop{background:#122c209c;backdrop-filter:blur(2px)}body:has(dialog[
 .hero{width:min(1240px,calc(100% - 72px));margin:0 auto;background:#244c34}
 .hero-wrap{width:100%;max-width:none;height:390px;min-height:0;margin:0;display:flex;align-items:center;isolation:isolate;position:relative;overflow:hidden}
 .hero-art{z-index:-2;position:absolute;inset:0;width:100%;height:100%;background:#304b33;display:block;overflow:hidden}
-.hero-art .hero-slide{position:absolute;inset:0;width:113%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:left center;transform:none;mix-blend-mode:normal;filter:none;opacity:0;transition:opacity 2.1s ease-in-out}
+.hero-art .hero-slide{position:absolute;inset:0;width:113%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:left center;transform:none;mix-blend-mode:normal;filter:none;opacity:0;transition:opacity 1s ease-in-out}
 .hero-art .hero-slide.is-active{opacity:1}
 .hero-wrap:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(12,35,19,.79) 0%,rgba(14,38,22,.62) 37%,rgba(12,35,19,.16) 80%,rgba(12,35,19,.12) 100%)}
 .hero-copy{padding:32px 64px 52px;width:100%;color:white;max-width:770px;position:relative;z-index:1}
@@ -91,7 +91,7 @@ html[lang="ko"] .about-copy p{word-break:keep-all;overflow-wrap:break-word}
 #cards .spec{font-size:13px;color:#68756c;line-height:1.65}
 #cards .photo-count{position:absolute;bottom:8px;right:8px;color:#63776a;background:#ffffffd9;padding:2px 7px;font-size:11px}
 #cards .notice,.notice{padding:12px;color:#825c1f;background:#fff3d9;margin-bottom:16px}
-.hero-art .hero-slide{position:absolute;inset:0;width:100%;height:100%;background-size:cover;background-position:center;opacity:0;transition:opacity 2.1s ease-in-out}
+.hero-art .hero-slide{position:absolute;inset:0;width:100%;height:100%;background-size:cover;background-position:center;opacity:0;transition:opacity 1s ease-in-out}
 .hero-art .hero-slide.is-active{opacity:1}
 .hero-art .hero-slide img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center;transform:none;mix-blend-mode:normal;filter:none}
 .contact-block .phone{color:white}
