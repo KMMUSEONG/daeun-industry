@@ -33,7 +33,7 @@ function photoPaths(value){
 }
 function encodePhotoPaths(paths){return paths.length?paths.length===1?paths[0]:JSON.stringify(paths):null}
 function imageUrl(path){if(!path)return '';return base+'/storage/v1/object/public/product-images/'+path.split('/').map(encodeURIComponent).join('/')}
-let detailProduct=null,detailIndex=0,editingPhotos=[];
+let detailProduct=null,detailIndex=0,editingPhotos=[],detailReturnFocus=null,zoomReturnFocus=null;
 // 익명 방문/조회 집계: 개인식별정보·쿠키를 저장하지 않으며 통계 설치 전에는 조용히 건너뜁니다.
 
 const analyticsPending=new Set();
@@ -359,7 +359,7 @@ function productCategory(p){
  return 'other';
 }
 let catalogueCategory='all';
-const categoryDefs=[['all','전체','すべて'],['seed','육묘포트','育苗ポット'],['pot','농업용 화분','農業用ポット'],['water','점적관수 · 호스','点滴灌水・ホース'],['other','기타 제품','その他']];
+const categoryDefs=[['all','전체','すべて'],['seed','육묘포트','育苗ポット'],['pot','농업용 화분','農業用ポット'],['water','점적테이프','点滴灌水テープ'],['other','기타 제품','その他']];
 const normalizeQuery=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/\s/g,'');
 function updateCategoryPhotos(){
  document.querySelectorAll('[data-photo-id]').forEach(img=>{let p=products.find(p=>String(p.id)===img.dataset.photoId&&photoPaths(p.image_path).length)||products.find(p=>productCategory(p)===img.dataset.photoCategory&&photoPaths(p.image_path).length);const paths=photoPaths(p?.image_path);if(paths.length){img.src=imageUrl(paths[Number(img.dataset.photoIndex)||0]||paths[0]);img.alt=(productName(p)|| (lang==='ko'?'농업용 제품':'農業用製品'))+(lang==='ko'?' 제품 사진':' 製品写真');img.hidden=false}else{img.removeAttribute('src');img.hidden=true}});
@@ -401,7 +401,6 @@ function render(){
   if(paths.length){
    const img=make('img');img.src=imageUrl(paths[0]);img.alt=productName(p)||(lang==='ko'?'농업용 제품 사진':'農業用製品写真');img.loading='lazy';
    img.onerror=()=>{photo.replaceChildren(make('span','',lang==='ko'?'사진 준비 중':'写真準備中'))};photo.append(img);
-   if(paths.length>1){const second=make('img','secondary');second.src=imageUrl(paths[1]);second.alt=(productName(p)|| (lang==='ko'?'농업용 제품':'農業用製品'))+(lang==='ko'?' 추가 사진':' 追加写真');second.loading='lazy';second.onerror=()=>second.remove();photo.append(second);}
   }else photo.textContent=lang==='ko'?'제품 사진 준비 중':'製品写真 準備中';
 
 const content=make('div','content');
@@ -431,8 +430,15 @@ const spec=p['spec_'+lang]||p.spec_ko;if(spec)content.append(make('p','spec',(la
  }
  updateCategoryPhotos();applyFilters();
 }
-function openDetail(p){trackEvent('product_view',p.id);detailProduct=p;detailIndex=0;$('detailModal').hidden=false;renderDetail();$('detailClose').focus()}
-function renderDetail(){
+function openDetail(p){
+ trackEvent('product_view',p.id);detailReturnFocus=document.activeElement?.closest('.card')||document.activeElement;detailProduct=p;detailIndex=0;
+ $('detailModal').hidden=false;renderDetail();$('detailModal').querySelector('.detail-panel').scrollTop=0;$('detailClose').focus({preventScroll:true});
+}
+function closeDetail(){
+ $('detailModal').hidden=true;detailProduct=null;$('detailGallery').replaceChildren();
+ if(detailReturnFocus?.isConnected)detailReturnFocus.focus({preventScroll:true});detailReturnFocus=null;
+}
+function renderDetail(refreshGallery=true){
  if(!detailProduct)return;
  const p=detailProduct,paths=photoPaths(p.image_path),photo=$('detailPhoto');photo.replaceChildren();
  $('detailTitle').textContent=productName(p);
@@ -449,10 +455,11 @@ function renderDetail(){
   if(paths.length){
    detailIndex=(detailIndex+paths.length)%paths.length;
    photo.classList.remove('empty');
-   const main=make('div','detail-main-image'),img=make('img');
-   img.src=imageUrl(paths[detailIndex]);img.alt=productName(p)+' '+(detailIndex+1);
-   img.onerror=()=>{main.replaceChildren(make('span','',lang==='ko'?'사진을 불러오지 못했습니다.':'写真を読み込めませんでした。'))};
-   main.append(img);main.onclick=()=>openZoom(img.src);photo.append(main);photo.onclick=null;
+   const main=make('button','detail-main-image'),img=make('img');
+   main.type='button';main.setAttribute('aria-label',lang==='ko'?'선택한 제품 사진 확대':'選択した製品写真を拡大');
+   img.src=imageUrl(paths[detailIndex]);img.alt=productName(p)+(lang==='ko'?' 제품 사진 ':' 製品写真 ')+(detailIndex+1);
+   img.onerror=()=>{main.disabled=true;main.replaceChildren(make('span','',lang==='ko'?'사진을 불러오지 못했습니다.':'写真を読み込めませんでした。'))};
+   main.append(img);main.onclick=()=>openZoom(img.src,img.alt,main);photo.append(main);photo.onclick=null;
    if(paths.length>1){
     photo.classList.add('has-thumbnails');
     const strip=make('div','detail-thumbnails');strip.setAttribute('aria-label',lang==='ko'?'제품 사진 미리보기':'製品写真のサムネイル');
@@ -460,16 +467,30 @@ function renderDetail(){
      const button=make('button','detail-thumbnail'+(i===detailIndex?' is-selected':''));
      button.type='button';button.setAttribute('aria-label',(lang==='ko'?'사진 ':'写真 ')+(i+1));
      button.setAttribute('aria-pressed',String(i===detailIndex));
-     const thumb=make('img');thumb.src=imageUrl(path);thumb.alt='';thumb.loading='lazy';
-     button.append(thumb);button.onclick=()=>{detailIndex=i;renderDetail()};strip.append(button);
+     const thumb=make('img');thumb.src=imageUrl(path);thumb.alt=productName(p)+(lang==='ko'?' 미리보기 ':' サムネイル ')+(i+1);thumb.loading='lazy';
+     button.append(thumb);button.onclick=()=>{detailIndex=i;renderDetail(false);photo.querySelectorAll('.detail-thumbnail')[i]?.focus({preventScroll:true})};strip.append(button);
     });
     photo.append(strip);
    }
   }else{photo.classList.add('empty');photo.textContent=lang==='ko'?'제품 사진 준비 중':'製品写真 準備中';photo.onclick=null}
  $('detailCounter').textContent=paths.length?(detailIndex+1)+' / '+paths.length:'';
  $('detailPrev').disabled=paths.length<2;$('detailNext').disabled=paths.length<2;
+ $('detailPrev').setAttribute('aria-label',lang==='ko'?'이전 사진':'前の写真');$('detailNext').setAttribute('aria-label',lang==='ko'?'다음 사진':'次の写真');
+ $('detailGallerySection').hidden=paths.length<2;$('detailMore').hidden=paths.length<2;
+ if(refreshGallery){
+  const gallery=$('detailGallery');gallery.replaceChildren();
+  paths.slice(1).forEach((path,i)=>{
+   const button=make('button','detail-gallery-image'),img=make('img');
+   const label=productName(p)+(lang==='ko'?' 상세 사진 ':' 詳細写真 ')+(i+1);
+   button.type='button';button.setAttribute('aria-label',label+(lang==='ko'?' 확대':' 拡大'));
+   img.src=imageUrl(path);img.alt=label;img.loading='lazy';img.decoding='async';
+   img.onerror=()=>{button.disabled=true;button.replaceChildren(make('span','',lang==='ko'?'사진을 불러오지 못했습니다.':'写真を読み込めませんでした。'))};
+   button.append(img);button.onclick=()=>openZoom(img.src,img.alt,button);gallery.append(button);
+  });
+ }
 }
-function openZoom(src){$('zoomImage').src=src;$('zoomModal').hidden=false;$('zoomClose').focus()}
+function openZoom(src,alt,trigger){zoomReturnFocus=trigger||document.activeElement;$('zoomImage').src=src;$('zoomImage').alt=alt||(lang==='ko'?'제품 사진 크게 보기':'製品写真の拡大表示');$('zoomModal').hidden=false;$('zoomClose').focus()}
+function closeZoom(){$('zoomModal').hidden=true;if(zoomReturnFocus?.isConnected)zoomReturnFocus.focus({preventScroll:true});zoomReturnFocus=null}
 window.setLang=l=>{lang=l;render();if(detailProduct&&!$('detailModal').hidden)renderDetail()};
 function saveSession(s){session=s;try{if(s)localStorage.setItem('daeun_session',JSON.stringify(s));else localStorage.removeItem('daeun_session')}catch{}}
 async function refreshSession(){if(!session?.refresh_token)return false;
@@ -697,15 +718,16 @@ function init(){ $('ko').onclick=()=>setLang('ko');$('ja').onclick=()=>setLang('
  $('adminOpen').onclick=async()=>{openAdminShell();status(configured?'':'config.js에 Supabase 연결 정보를 먼저 입력해 주세요.');if(session){await authenticate();showManage()}};
  $('adminClose').onclick=closeAdmin;
  $('adminModal').addEventListener('click',e=>{if(e.target===$('adminModal'))closeAdmin()});
- $('detailClose').onclick=()=>{$('detailModal').hidden=true;detailProduct=null};
- $('detailModal').onclick=e=>{if(e.target===$('detailModal')){$('detailModal').hidden=true;detailProduct=null}};
- $('detailPrev').onclick=()=>{detailIndex--;renderDetail()};
- $('detailNext').onclick=()=>{detailIndex++;renderDetail()};
- $('zoomClose').onclick=()=>{$('zoomModal').hidden=true};
- $('zoomModal').onclick=e=>{if(e.target===$('zoomModal'))$('zoomModal').hidden=true};
+ $('detailClose').onclick=closeDetail;
+ $('detailModal').onclick=e=>{if(e.target===$('detailModal'))closeDetail()};
+ $('detailMore').onclick=()=>{$('detailGallerySection').scrollIntoView({block:'start',behavior:'auto'})};
+ $('detailPrev').onclick=()=>{detailIndex--;renderDetail(false)};
+ $('detailNext').onclick=()=>{detailIndex++;renderDetail(false)};
+ $('zoomClose').onclick=closeZoom;
+ $('zoomModal').onclick=e=>{if(e.target===$('zoomModal'))closeZoom()};
  document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!$('phoneModal').hidden){closePhoneInquiry();return}
-  if(e.key==='Escape'){if(!$('zoomModal').hidden)$('zoomModal').hidden=true;else if(!$('detailModal').hidden){$('detailModal').hidden=true;detailProduct=null}else if(!$('adminModal').hidden)closeAdmin()}
+  if(e.key==='Escape'){if(!$('zoomModal').hidden)closeZoom();else if(!$('detailModal').hidden)closeDetail();else if(!$('adminModal').hidden)closeAdmin()}
   if(!$('detailModal').hidden&&$('zoomModal').hidden&&e.key==='ArrowLeft'){$('detailPrev').click()}
   if(!$('detailModal').hidden&&$('zoomModal').hidden&&e.key==='ArrowRight'){$('detailNext').click()}
  });
