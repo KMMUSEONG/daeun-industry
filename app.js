@@ -362,7 +362,7 @@ let catalogueCategory='all';
 const categoryDefs=[['all','전체','すべて'],['seed','육묘포트','育苗ポット'],['pot','농업용 화분','農業用ポット'],['water','점적관수 · 호스','点滴灌水・ホース'],['other','기타 제품','その他']];
 const normalizeQuery=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/\s/g,'');
 function updateCategoryPhotos(){
- document.querySelectorAll('[data-photo-id]').forEach(img=>{let p=products.find(p=>String(p.id)===img.dataset.photoId&&photoPaths(p.image_path).length)||products.find(p=>productCategory(p)===img.dataset.photoCategory&&photoPaths(p.image_path).length);const paths=photoPaths(p?.image_path);if(paths.length){img.src=imageUrl(paths[Number(img.dataset.photoIndex)||0]||paths[0]);img.hidden=false}else{img.removeAttribute('src');img.hidden=true}});
+ document.querySelectorAll('[data-photo-id]').forEach(img=>{let p=products.find(p=>String(p.id)===img.dataset.photoId&&photoPaths(p.image_path).length)||products.find(p=>productCategory(p)===img.dataset.photoCategory&&photoPaths(p.image_path).length);const paths=photoPaths(p?.image_path);if(paths.length){img.src=imageUrl(paths[Number(img.dataset.photoIndex)||0]||paths[0]);img.alt=(productName(p)|| (lang==='ko'?'농업용 제품':'農業用製品'))+(lang==='ko'?' 제품 사진':' 製品写真');img.hidden=false}else{img.removeAttribute('src');img.hidden=true}});
 }
 function chooseCatalogueCategory(c,scroll=true){catalogueCategory=c;$('productSearch').value='';applyFilters();if(scroll)$('products').scrollIntoView({block:'start'})}
 function applyFilters(){
@@ -390,6 +390,7 @@ function initCatalogue(){
 }
 function render(){
  document.documentElement.lang=lang;
+ if(window.DAEUN_HERO?.updateAlt)window.DAEUN_HERO.updateAlt();
  document.querySelectorAll('[data-ko]').forEach(e=>{e.innerHTML=e.dataset[lang]});
  ['ko','ja'].forEach(l=>{$(l).classList.toggle('active',l===lang);$(l).setAttribute('aria-pressed',String(l===lang))});
  const cards=$('cards');cards.replaceChildren();
@@ -398,9 +399,9 @@ function render(){
   const card=make('article','card'),photo=make('div','photo'),paths=photoPaths(p.image_path);
    card.dataset.category=productCategory(p);card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label',productName(p)+' 상세정보');
   if(paths.length){
-   const img=make('img');img.src=imageUrl(paths[0]);img.alt=productName(p);img.loading='lazy';
+   const img=make('img');img.src=imageUrl(paths[0]);img.alt=productName(p)||(lang==='ko'?'농업용 제품 사진':'農業用製品写真');img.loading='lazy';
    img.onerror=()=>{photo.replaceChildren(make('span','',lang==='ko'?'사진 준비 중':'写真準備中'))};photo.append(img);
-   if(paths.length>1){const second=make('img','secondary');second.src=imageUrl(paths[1]);second.alt='';second.loading='lazy';second.onerror=()=>second.remove();photo.append(second);}
+   if(paths.length>1){const second=make('img','secondary');second.src=imageUrl(paths[1]);second.alt=(productName(p)|| (lang==='ko'?'농업용 제품':'農業用製品'))+(lang==='ko'?' 추가 사진':' 追加写真');second.loading='lazy';second.onerror=()=>second.remove();photo.append(second);}
   }else photo.textContent=lang==='ko'?'제품 사진 준비 중':'製品写真 準備中';
 
 const content=make('div','content');
