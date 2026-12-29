@@ -247,3 +247,49 @@ body:has(.modal:not([hidden])){overflow:hidden}
  #detailModal .detail-gallery-heading p{font-size:13px}
  #detailModal .detail-gallery{gap:12px}
 }
+/* Daeun catalogue refinement — keep the home layout and all shared controls unchanged. */
+#cards .photo{background:#f8f9f6;border-color:#e2e6df}
+#cards .photo img{position:static;width:100%;height:100%;min-height:0;object-fit:contain;mix-blend-mode:multiply;padding:8px}
+#cards .content{padding:0 2px}
+#cards .content h3{margin:12px 0 6px;line-height:1.5}
+#cards .catalogue-product-link{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+#cards .catalogue-product-link::after{content:"›";font-size:21px;color:#587461;font-weight:500;line-height:1;flex:none}
+#cards .card:hover .catalogue-product-link,#cards .card:focus-within .catalogue-product-link{color:#204936!important}
+#cards .spec{line-height:1.7;color:#56665a}
+#detailModal .detail-copy .detail-category-label{font-size:13px;font-weight:700;letter-spacing:.02em;color:#55745d;margin:0 0 7px}
+#detailModal .detail-copy h3{margin:0 0 24px}
+#detailModal .detail-spec-table{margin:0;border-top:2px solid #204936;border-bottom:1px solid #dce4da}
+#detailModal .detail-spec-row{display:grid;grid-template-columns:minmax(120px,35%) minmax(0,1fr);border-bottom:1px solid #e1e7de;align-items:stretch;font-size:15px;line-height:1.65}
+#detailModal .detail-spec-row:last-child{border-bottom:0}
+#detailModal .detail-spec-row[hidden]{display:none}
+#detailModal .detail-spec-row dt{background:#f0f3ed;padding:13px 14px;font-weight:600;color:#385c45}
+#detailModal .detail-spec-row dd{margin:0;padding:13px 15px;color:#24392c;overflow-wrap:anywhere}
+#detailModal .detail-overview-text{margin:25px 0 0}
+#detailModal .detail-overview-text h4{font-size:16px;margin:0 0 8px;padding:0;border:0;color:#204936}
+#detailModal .detail-overview-text #detailDesc{margin:0;white-space:pre-line;line-height:1.8}
+#detailModal .detail-gallery{max-width:980px;gap:24px}
+#detailModal .detail-photo-item{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"photo caption";align-items:center;gap:clamp(18px,3vw,42px);width:100%;margin:0;padding:22px;border:1px solid #e1e7df;background:#fff}
+#detailModal .detail-photo-caption{grid-area:caption;padding:12px 0;min-width:0}
+#detailModal .detail-photo-caption h3{font-size:22px;line-height:1.45;color:#204936;margin:0;word-break:keep-all}
+#detailModal .detail-photo-caption p{font-size:16px;line-height:1.75;color:#56665a;white-space:pre-line;margin:9px 0 0;overflow-wrap:anywhere}
+#detailModal .detail-gallery-image{grid-area:photo;min-height:210px;background:#fafbf8;border:0;display:flex;align-items:center;justify-content:center;padding:12px}
+#detailModal .detail-gallery-image img{width:auto;height:auto;max-width:100%;max-height:430px;object-fit:contain}
+#detailModal .detail-photo-item.is-spec-sheet{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0 24px 24px;max-width:820px}
+#detailModal .is-spec-sheet .detail-photo-caption{padding:20px 0 16px;border-bottom:1px solid #dce4da;margin-bottom:16px}
+#detailModal .is-spec-sheet .detail-gallery-image{padding:0;background:#fff;min-height:200px}
+#detailModal .is-spec-sheet .detail-gallery-image img{width:100%;height:auto;max-width:100%;max-height:none}
+@media(max-width:760px){
+ #cards .photo img{padding:5px}
+ #cards .content h3{margin-top:9px}
+ #detailModal .detail-copy h3{margin-bottom:18px}
+ #detailModal .detail-spec-row{grid-template-columns:minmax(105px,36%) minmax(0,1fr);font-size:14px}
+ #detailModal .detail-spec-row dt,#detailModal .detail-spec-row dd{padding:11px 10px}
+ #detailModal .detail-overview-text{margin-top:20px}
+ #detailModal .detail-photo-item{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:16px}
+ #detailModal .detail-photo-caption{padding:0 0 5px}
+ #detailModal .detail-photo-caption h3{font-size:19px}
+ #detailModal .detail-photo-caption p{font-size:14px;margin-top:5px}
+ #detailModal .detail-gallery-image{min-height:140px;padding:8px}
+ #detailModal .detail-photo-item.is-spec-sheet{padding:0 12px 12px}
+ #detailModal .is-spec-sheet .detail-photo-caption{padding:14px 0 11px;margin-bottom:10px}
+}

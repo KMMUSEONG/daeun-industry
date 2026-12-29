@@ -405,7 +405,7 @@ function render(){
 
 const content=make('div','content');
 const heading=make('h3');
-const productLink=make('a','',productName(p));
+const productLink=make('a','catalogue-product-link',productName(p));
 
 productLink.href='./products/'+encodeURIComponent(p.id)+'.html';
 productLink.style.color='inherit';
@@ -421,7 +421,7 @@ productLink.onclick=e=>{
 heading.append(productLink);
 content.append(heading);
 
-const spec=p['spec_'+lang]||p.spec_ko;if(spec)content.append(make('p','spec',(lang==='ko'?'전체 제품 규격: ':'製品全体サイズ：')+spec));
+const spec=p['spec_'+lang]||p.spec_ko;if(spec)content.append(make('p','spec',(productCategory(p)==='water'?(lang==='ko'?'제품 규격: ':'製品規格：'):(lang==='ko'?'전체 제품 규격: ':'製品全体サイズ：'))+spec));
   const potSpec=p['pot_spec_'+lang]||p.pot_spec_ko;if(potSpec)content.append(make('p','spec',(lang==='ko'?'개별 포트 규격: ':'各ポットサイズ：')+potSpec));
     // 검색용 제품 페이지는 GitHub와 사이트맵에 유지하며, 목록에서는 중복 링크를 숨깁니다.
     card.onclick=e=>{if(e.target.closest('a'))return;openDetail(p)};
@@ -438,18 +438,63 @@ function closeDetail(){
  $('detailModal').hidden=true;detailProduct=null;$('detailGallery').replaceChildren();
  if(detailReturnFocus?.isConnected)detailReturnFocus.focus({preventScroll:true});detailReturnFocus=null;
 }
+
+/* Catalogue descriptions: only use registered facts and the supplied specification sheets. */
+function catalogueDescription(p){
+ const existing=String(p['description_'+lang]||p.description_ko||'').trim();
+ if(existing)return existing;
+ const category=productCategory(p),m=String(p.name_ko||'').match(/(\d+)\s*구/),count=m?.[1];
+ if(category==='seed')return lang==='ko'
+  ?(count?count+'개의 육묘 공간으로 구성된 딸기 육묘용 포트입니다.':'딸기 육묘용 포트입니다.')
+  :(count?count+'穴のイチゴ育苗用ポットです。':'イチゴ育苗用ポットです。');
+ if(category==='pot')return lang==='ko'
+  ?(count?count+'개의 식재 공간으로 구성된 농업용 화분입니다.':'농업용 화분입니다.')
+  :(count?count+'穴の農業用ポットです。':'農業用ポットです。');
+ return lang==='ko'?'자세한 제품 정보는 문의해 주세요.':'詳しくはお問い合わせください。';
+}
+const suppliedDripSheets={
+ '7352c408-8f52-402b-ac15-9afb8578ce74.png':[5,'0.8'],
+ '227346af-04d5-473a-8365-c9cf6b537370.png':[7,'0.8'],
+ 'bc2d0014-97db-45e4-a2e5-e515321f22f3.png':[10,'1.0'],
+ '45ebbd5c-b046-49e6-8d27-7c8a2be5710e.png':[15,'1.2'],
+ '30f9fd0b-240f-4a86-be1a-ef9cef36a3da.png':[20,'1.2']
+};
+const registeredPhotoNotes={
+ '55989842-136d-4c07-82de-5b690b2796a9.jpg':['제품 하단 구조','원뿔형 포트 하단과 격자 형태의 연결부, 하단 구멍 배치를 확인할 수 있습니다.','製品の底面構造','円錐形ポットの底部、格子状の連結部、底面の穴の配置をご確認いただけます。'],
+ 'd0747945-b63e-47b9-af4f-8af2220dafce.jpg':['하단 추가 사진','개별 포트의 하단 형태와 중앙부 구멍을 여러 사진에서 비교할 수 있습니다.','底面の追加写真','各ポットの底面形状と中央部の穴を別の写真でもご確認いただけます。'],
+ 'b75694a3-531f-4db4-ad4d-52ed996842bc.png':['32구 포트 하단','32개의 돌출된 포트와 격자형 연결 구조, 하단 구멍의 형태를 확인할 수 있습니다.','32穴ポットの底面','32個のポットと格子状の連結構造、底面の穴の形状をご確認いただけます。'],
+ '89d56fb7-e98a-4651-a27e-957faddb6b35.png':['제품 하단 구조','개별 포트의 하단 형태와 구멍 배치를 확인할 수 있습니다.','製品の底面構造','各ポットの底面形状と穴の配置をご確認いただけます。'],
+ '667c9fe0-9d68-471e-9cb1-a79b1791bf22.png':['6구 화분 하단','6개 식재 공간의 하단 형태와 구멍 배치를 확인할 수 있습니다.','6穴ポットの底面','6つの植栽部の底面形状と穴の配置をご確認いただけます。'],
+ '07e6e25a-0a20-4bf2-b751-9011c42821de.png':['8구 화분 하단','2열로 배열된 8개 화분의 하단과 가장자리 구멍을 확인할 수 있습니다.','8穴ポットの底面','2列に並んだ8個のポットの底面と縁の穴をご確認いただけます。'],
+ '5d69e1a1-eff3-42c4-a00a-c92684d2c183.png':['화분 개구부 구조','2열로 배열된 10개 개구부와 격자형 연결 구조를 확인할 수 있습니다.','ポット開口部の構造','2列に並んだ10個の開口部と格子状の連結構造をご確認いただけます。'],
+ '5e8124ae-b490-45c9-aab6-1c75d31e8c34.png':['NO.24-3 하단 구조','원뿔형 포트의 하단, 구멍 배치와 격자형 연결부를 확인할 수 있습니다.','NO.24-3の底面構造','円錐形ポットの底部、穴の配置と格子状の連結部をご確認いただけます。'],
+ '140b5b7b-054f-4590-bd58-d45c6b5355d2.png':['NO.24-4 하단 구조','포트 하단과 개별 구멍의 배치를 확인할 수 있습니다.','NO.24-4の底面構造','ポットの底面と各穴の配置をご確認いただけます。'],
+ '6561f266-121e-4cb3-b480-e396b7d1b7e9.png':['NO.24-5 하단 구조','원뿔형 포트 하단과 포트 사이의 격자 구조를 확인할 수 있습니다.','NO.24-5の底面構造','円錐形ポットの底部とポット間の格子構造をご確認いただけます。']
+};
+function detailPhotoInfo(p,path,index){
+ const file=path.split('/').pop(),sheet=productCategory(p)==='water'?suppliedDripSheets[file]:null;
+ if(sheet){const [cm,flow]=sheet;return {sheet:true,title:(lang==='ko'?'칩 간격 ':'チップ間隔 ')+cm+' cm ('+cm*10+' mm)',description:(lang==='ko'?'유량 ':'流量 ')+flow+' L/h · '+(lang==='ko'?'칩 방식(내장형)':'内蔵チップ方式')}}
+ const category=productCategory(p),note=registeredPhotoNotes[file];
+ if(note)return {sheet:false,title:note[lang==='ko'?0:2],description:note[lang==='ko'?1:3]};
+ const title=index===0?(lang==='ko'?'제품 형태 및 구조':'製品の形状・構造'):(lang==='ko'?'추가 제품 사진':'製品の追加写真');
+ const spec=p['spec_'+lang]||p.spec_ko,potSpec=p['pot_spec_'+lang]||p.pot_spec_ko;
+ const description=index===0&&(category==='seed'||category==='pot')?[spec&&((lang==='ko'?'전체 규격 ':'全体サイズ ')+spec),potSpec&&((lang==='ko'?'개별 포트 규격 ':'各ポットサイズ ')+potSpec)].filter(Boolean).join('\n'):'';
+ return {sheet:false,title,description};
+}
 function renderDetail(refreshGallery=true){
  if(!detailProduct)return;
  const p=detailProduct,paths=photoPaths(p.image_path),photo=$('detailPhoto');photo.replaceChildren();
  $('detailTitle').textContent=productName(p);
- $('detailSpecLabel').textContent=lang==='ko'?'전체 제품 규격':'製品全体サイズ';
+ const category=categoryDefs.find(def=>def[0]===productCategory(p));
+ $('detailCategoryLabel').textContent=category?category[lang==='ko'?1:2]:'';
+ $('detailSpecLabel').textContent=productCategory(p)==='water'?(lang==='ko'?'제품 규격':'製品規格'):(lang==='ko'?'전체 제품 규격':'製品全体サイズ');
  $('detailDescLabel').textContent=lang==='ko'?'제품 설명':'製品説明';
  $('detailSpec').textContent=p['spec_'+lang]||p.spec_ko||(lang==='ko'?'규격은 문의해 주세요.':'規格はお問い合わせください。');
  const potSpec=p['pot_spec_'+lang]||p.pot_spec_ko||'';
  $('detailPotSpecWrap').hidden=!potSpec;
  $('detailPotSpecLabel').textContent=lang==='ko'?'개별 포트 규격':'各ポットサイズ';
  $('detailPotSpec').textContent=potSpec;
- $('detailDesc').textContent=p['description_'+lang]||p.description_ko||(lang==='ko'?'자세한 제품 정보는 문의해 주세요.':'詳しくはお問い合わせください。');
+ $('detailDesc').textContent=catalogueDescription(p);
  $('detailContact').textContent=lang==='ko'?'제품 문의하기':'製品のお問い合わせ';
   photo.classList.remove('has-thumbnails');
   if(paths.length){
@@ -481,11 +526,17 @@ function renderDetail(refreshGallery=true){
   const gallery=$('detailGallery');gallery.replaceChildren();
   paths.slice(1).forEach((path,i)=>{
    const button=make('button','detail-gallery-image'),img=make('img');
-   const label=productName(p)+(lang==='ko'?' 상세 사진 ':' 詳細写真 ')+(i+1);
+   const info=detailPhotoInfo(p,path,i);
+   const figure=make('figure','detail-photo-item'+(info.sheet?' is-spec-sheet':''));
+   const caption=make('figcaption','detail-photo-caption');
+   caption.append(make('h3','',info.title));
+   if(info.description)caption.append(make('p','',info.description));
+   const label=productName(p)+' · '+info.title;
    button.type='button';button.setAttribute('aria-label',label+(lang==='ko'?' 확대':' 拡大'));
    img.src=imageUrl(path);img.alt=label;img.loading='lazy';img.decoding='async';
    img.onerror=()=>{button.disabled=true;button.replaceChildren(make('span','',lang==='ko'?'사진을 불러오지 못했습니다.':'写真を読み込めませんでした。'))};
-   button.append(img);button.onclick=()=>openZoom(img.src,img.alt,button);gallery.append(button);
+   button.append(img);button.onclick=()=>openZoom(img.src,img.alt,button);
+   figure.append(caption,button);gallery.append(figure);
   });
  }
 }
