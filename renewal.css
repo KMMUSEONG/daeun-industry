@@ -293,3 +293,62 @@ body:has(.modal:not([hidden])){overflow:hidden}
  #detailModal .detail-photo-item.is-spec-sheet{padding:0 12px 12px}
  #detailModal .is-spec-sheet .detail-photo-caption{padding:14px 0 11px;margin-bottom:10px}
 }
+
+/* Trade contact */
+.trade-contact-section{padding:52px 0 57px;background:#fff;scroll-margin-top:18px}
+.trade-heading{margin:0 0 23px;color:#203e2e}
+.trade-heading h2{font-size:clamp(25px,3vw,32px);line-height:1.35;letter-spacing:-.045em}
+.trade-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px}
+.trade-phone{background:#204936;color:#fff;padding:30px 35px;min-height:275px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+.trade-phone-icon{font-size:35px;line-height:1;color:#f4f7ee;margin-bottom:20px}
+.trade-phone h3{font-size:28px;color:#fff;margin:0 0 7px;letter-spacing:-.035em}
+.trade-phone p{color:#d4e1d7;font-size:15px;margin:0 0 25px}
+.trade-phone-button{color:#fff;border:1px solid #a0b7a6;width:100%;min-height:48px;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;font-size:16px;font-weight:650;background:transparent;text-align:left}
+.trade-phone-button:hover,.trade-phone-button:focus-visible{background:#315d46}
+.trade-methods{display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:10px}
+.trade-method{width:100%;min-height:83px;display:flex;align-items:center;gap:14px;padding:13px 18px;border:1px solid #dfe6dc;background:#fdfefc;color:#24372b;text-align:left;transition:background .15s,border-color .15s}
+.trade-method:not(:disabled):hover,.trade-method:not(:disabled):focus-visible{border-color:#8fa895;background:#f4f7f1}
+.trade-method:disabled{cursor:default;opacity:1}
+.trade-icon{flex:0 0 45px;width:45px;height:45px;display:grid;place-items:center;border-radius:4px;position:relative;font-size:26px;font-weight:800;line-height:1}
+.trade-online-icon{background:#e7eee4;color:#204936}
+.trade-paper{display:block;width:21px;height:26px;border:2px solid #315c46;border-radius:2px;position:relative}
+.trade-paper:after{content:"";position:absolute;left:4px;right:4px;top:8px;height:2px;background:#315c46;box-shadow:0 5px #315c46}
+.trade-kakao-icon{background:#fee500;color:#38251e}
+.trade-chat{width:24px;height:19px;background:#38251e;border-radius:50%;position:relative}
+.trade-chat:after{content:"";position:absolute;bottom:-4px;left:4px;border:5px solid transparent;border-top-color:#38251e;transform:rotate(20deg)}
+.trade-band-icon{background:#20b85a;color:#fff;font-family:Arial,sans-serif}
+.trade-method-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.trade-method-copy strong{font-size:17px;line-height:1.35;word-break:keep-all}
+.trade-method-copy small{font-size:13px;color:#647267;line-height:1.5;word-break:keep-all}
+.trade-state{font-size:12px;color:#748075;white-space:nowrap}
+.trade-arrow{color:#69806c;font-size:24px;line-height:1}
+.trade-method:disabled .trade-arrow{display:none}
+.footer-contact-link{display:inline-block;font-size:15px;font-weight:600;color:#e2e8db;border-bottom:1px solid #9aafa0;padding:2px 0 5px}
+.inquiry-panel{background:white;padding:24px 28px;width:min(560px,100%);max-height:calc(100dvh - 36px);overflow:auto;box-shadow:0 15px 65px #15362338}
+.inquiry-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px}
+.inquiry-head h2{font-size:24px;color:#204936}
+.inquiry-head button{border:1px solid #dce4da;padding:7px 10px;font-size:13px;color:#47634f}
+#inquiryForm{display:grid;gap:14px}
+#inquiryForm label{display:grid;gap:6px;font-size:14px;font-weight:600;color:#274b37}
+#inquiryForm input,#inquiryForm select,#inquiryForm textarea{box-sizing:border-box;width:100%;border:1px solid #cfdad0;border-radius:2px;background:#fff;padding:10px 11px;font:inherit;color:#26382b}
+#inquiryForm textarea{resize:vertical}
+.inquiry-trap{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.inquiry-privacy{padding:14px;background:#f4f7f1;border:1px solid #e0e6de}
+#inquiryNotice{white-space:pre-line;overflow-wrap:anywhere;font-size:13px;color:#54665a;max-height:180px;overflow:auto;margin-bottom:12px}
+#inquiryForm .inquiry-consent,.admin-contact-check{display:flex;align-items:flex-start;gap:9px;font-weight:500}
+#inquiryForm .inquiry-consent input,.admin-contact-check input{width:auto;flex:none;accent-color:#204936}
+#inquiryStatus{font-size:14px;color:#204936;margin-top:14px;overflow-wrap:anywhere}
+#contactSettingsForm{display:grid;gap:14px}
+.admin-contact-divider{border-top:1px solid #dce4da;margin:5px 0}
+.inquiry-admin-card{border:1px solid #dce4da;padding:16px;margin-bottom:12px;background:#fff}
+.inquiry-admin-head{display:flex;justify-content:space-between;gap:10px;margin-bottom:8px}
+.inquiry-admin-message{white-space:pre-wrap;overflow-wrap:anywhere;padding:13px;background:#f3f5f1;margin:10px 0}
+@media(max-width:760px){
+ .trade-contact-section{padding:30px 0 34px;scroll-margin-top:0}.trade-heading{margin-bottom:15px}
+ .trade-grid{grid-template-columns:minmax(0,1fr);gap:12px}.trade-phone{padding:23px 22px;min-height:0}
+ .trade-phone-icon{font-size:28px;margin-bottom:12px}.trade-phone h3{font-size:24px}.trade-phone p{font-size:14px;margin-bottom:17px}
+ .trade-phone-button{min-height:43px;font-size:15px}.trade-method{padding:12px;gap:10px;min-height:73px}
+ .trade-icon{flex-basis:39px;width:39px;height:39px}.trade-method-copy strong{font-size:15px}.trade-method-copy small{font-size:12px}.trade-state{font-size:11px}
+ .inquiry-panel{padding:18px}.inquiry-head h2{font-size:21px}
+}
+

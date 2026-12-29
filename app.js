@@ -384,7 +384,6 @@ function initCatalogue(){
  $('headerSearch').onsubmit=e=>{e.preventDefault();catalogueCategory='all';applyFilters();$('products').scrollIntoView({block:'start'})};
  $('productSearch').oninput=()=>{catalogueCategory='all';applyFilters()};
  $('clearSearch').onclick=()=>{$('productSearch').value='';applyFilters()};
- $('copyPhone').onclick=async()=>{const n='010-3823-6637';try{await navigator.clipboard.writeText(n);$('copyStatus').textContent=lang==='ko'?'전화번호가 복사되었습니다.':'電話番号をコピーしました。'}catch{$('copyStatus').textContent=n}};
  $('menuToggle').onclick=()=>{const open=$('nav').classList.toggle('open');$('menuToggle').setAttribute('aria-expanded',String(open))};
  document.querySelectorAll('#nav a').forEach(a=>a.addEventListener('click',()=>{$('nav').classList.remove('open');$('menuToggle').setAttribute('aria-expanded','false')}));
 }
@@ -542,7 +541,7 @@ function renderDetail(refreshGallery=true){
 }
 function openZoom(src,alt,trigger){zoomReturnFocus=trigger||document.activeElement;$('zoomImage').src=src;$('zoomImage').alt=alt||(lang==='ko'?'제품 사진 크게 보기':'製品写真の拡大表示');$('zoomModal').hidden=false;$('zoomClose').focus()}
 function closeZoom(){$('zoomModal').hidden=true;if(zoomReturnFocus?.isConnected)zoomReturnFocus.focus({preventScroll:true});zoomReturnFocus=null}
-window.setLang=l=>{lang=l;render();if(detailProduct&&!$('detailModal').hidden)renderDetail()};
+window.setLang=l=>{lang=l;render();renderContactMethods();if(detailProduct&&!$('detailModal').hidden)renderDetail()};
 function saveSession(s){session=s;try{if(s)localStorage.setItem('daeun_session',JSON.stringify(s));else localStorage.removeItem('daeun_session')}catch{}}
 async function refreshSession(){if(!session?.refresh_token)return false;
  try{const s=await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:session.refresh_token}});saveSession(s);return true}catch{saveSession(null);return false}}
@@ -637,13 +636,15 @@ function showAdminPage(page,force=false){
  $('adminMain').scrollTop=0;
  if(page==='analytics')loadAnalytics();
  if(page==='hero')loadHeroSlides();
+ if(page==='contact')loadContactAdmin();
+ if(page==='inquiries')loadInquiryAdmin();
  if(page==='products')renderAdmin();
  if(page==='order')renderOrderManager();
  return true;
 }
 function showManage(){ $('loginArea').hidden=isAdmin;$('manageArea').hidden=!isAdmin;if(isAdmin){showAdminPage('products',true)} }
 function openAdminShell(){$('adminModal').hidden=false;document.querySelectorAll('.site-header,main,footer').forEach(el=>el.inert=true);$('adminClose').focus()}
-function closeAdmin(){if(!allowLeaveEditor())return;editDirty=false;$('adminModal').hidden=true;document.querySelectorAll('.site-header,main,footer').forEach(el=>el.inert=false);$('adminOpen').focus()}
+function closeAdmin(){if(!allowLeaveEditor())return;$('inquiryAdminList').replaceChildren();editDirty=false;$('adminModal').hidden=true;document.querySelectorAll('.site-header,main,footer').forEach(el=>el.inert=false);$('adminOpen').focus()}
 function filterAdmin(){const q=$('adminProductSearch').value.trim().toLowerCase().replace(/\s/g,'');let visible=0;for(const row of $('adminList').children){const ok=String(row.dataset.search||'').toLowerCase().replace(/\s/g,'').includes(q);row.hidden=!ok;if(ok)visible++}$('adminProductCount').textContent=visible+'개 제품';$('adminEmpty').hidden=visible>0}
 async function signIn(email,password){const s=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});saveSession(s);if(!await authenticate()){saveSession(null);throw Error('이 계정은 관리자 권한이 없습니다. Supabase의 admin_users 등록을 확인하세요.')}}
 function renderAdmin(){
@@ -741,12 +742,102 @@ async function deleteProduct(p){
   status('제품이 삭제되었습니다.');await loadProducts();
  }catch(e){status('삭제 실패: '+e.message)}
 }
+
+/* Customer links and private online inquiries. */
+let contactSettings=null,selectedInquiryProduct='',inquiryReturnFocus=null,contactRequestVersion=0;
+function validContactUrl(value,kind){
+ const raw=String(value||'').trim();if(!raw)return '';
+ try{const u=new URL(raw),hosts=kind==='kakao'?['pf.kakao.com']:['band.us','www.band.us'];
+ return u.protocol==='https:'&&hosts.includes(u.hostname)&&!u.username&&!u.password&&!u.port&&u.pathname.length>1?u.href:''}catch{return ''}
+}
+function onlineIsEnabled(){return Boolean(contactSettings?.online_enabled&&String(contactSettings.notice_ko||'').trim()&&String(contactSettings.notice_ja||'').trim())}
+function renderContactMethods(){
+ for(const [id,enabled] of [['contactOnline',onlineIsEnabled()],['contactKakao',!!validContactUrl(contactSettings?.kakao_url,'kakao')],['contactBand',!!validContactUrl(contactSettings?.band_url,'band')]]){$(id).disabled=!enabled;$(id+'State').hidden=enabled}
+}
+async function loadContactSettings(){
+ const version=++contactRequestVersion;
+ if(!configured){contactSettings=null;renderContactMethods();return false}
+ try{const rows=await request('/rest/v1/contact_settings?select=kakao_url,band_url,online_enabled,notice_ko,notice_ja&id=eq.1',{cache:'no-store'});
+ if(version!==contactRequestVersion)return !!contactSettings;contactSettings=Array.isArray(rows)?rows[0]||null:null}
+ catch{if(version!==contactRequestVersion)return !!contactSettings;contactSettings=null}
+ renderContactMethods();return !!contactSettings;
+}
+function openContactLink(kind){const url=validContactUrl(contactSettings?.[kind+'_url'],kind);if(url)window.open(url,'_blank','noopener,noreferrer')}
+function openOnlineInquiry(){
+ if(!onlineIsEnabled())return;
+ inquiryReturnFocus=document.activeElement;
+ const select=$('inquiryProduct');select.replaceChildren(new Option(lang==='ko'?'선택하지 않음':'選択なし',''));
+ for(const p of products)select.append(new Option(productName(p),String(p.id)));
+ if([...select.options].some(o=>o.value===selectedInquiryProduct))select.value=selectedInquiryProduct;
+ $('inquiryNotice').textContent=lang==='ko'?contactSettings.notice_ko:contactSettings.notice_ja;
+ $('inquiryStatus').textContent='';$('inquiryModal').hidden=false;$('inquiryName').focus();
+}
+function closeOnlineInquiry(){
+ $('inquiryModal').hidden=true;if(inquiryReturnFocus?.isConnected)inquiryReturnFocus.focus({preventScroll:true});inquiryReturnFocus=null;
+}
+async function submitOnlineInquiry(e){
+ e.preventDefault();if(!onlineIsEnabled())return;
+ const form=$('inquiryForm'),btn=$('inquirySubmit'),out=$('inquiryStatus');if(btn.disabled||!form.reportValidity())return;
+ const name=$('inquiryName').value.trim(),phone=$('inquiryPhone').value.trim(),message=$('inquiryMessage').value.trim(),digits=phone.replace(/\D/g,'');
+ if(!name||!message||!/^\+?[0-9() .-]+$/.test(phone)||digits.length<7||digits.length>20){out.textContent=lang==='ko'?'성함, 연락처 및 문의 내용을 다시 확인해 주세요.':'氏名、連絡先、内容をご確認ください。';return}
+ if($('inquiryTrap').value){out.textContent=lang==='ko'?'접수하지 못했습니다. 전화로 문의해 주세요.':'送信できません。お電話でお問い合わせください。';return}
+ btn.disabled=true;out.textContent=lang==='ko'?'접수 중입니다…':'送信中…';
+ try{
+  const sel=$('inquiryProduct'),product=sel.value?sel.options[sel.selectedIndex].text:'';
+  const confirmed=await request('/rest/v1/rpc/submit_contact_inquiry',{method:'POST',body:{p_name:name,p_phone:phone,p_product:product,p_message:message,p_consent:$('inquiryConsent').checked,p_locale:lang,p_trap:$('inquiryTrap').value}});
+  if(confirmed!==true)throw Error('Not accepted');
+  form.reset();selectedInquiryProduct='';out.textContent=lang==='ko'?'문의가 정상적으로 접수되었습니다. 확인 후 연락드리겠습니다.':'お問い合わせを受け付けました。確認後ご連絡いたします。';
+ }catch{out.textContent=lang==='ko'?'접수하지 못했습니다. 잠시 후 다시 시도하거나 전화로 문의해 주세요.':'送信できませんでした。時間をおいて再試行するか、お電話ください。'}
+ finally{btn.disabled=false}
+}
+async function loadContactAdmin(){
+ if(!isAdmin)return;const out=$('contactAdminStatus'),save=$('contactSave');save.disabled=true;out.textContent='문의 설정을 불러오는 중입니다…';
+ if(!await authenticate()){out.textContent='다시 로그인해 주세요.';return}
+ if(!await loadContactSettings()){out.textContent='문의 관리용 데이터베이스가 아직 연결되지 않았습니다. contact-setup.sql을 Supabase SQL Editor에서 한 번 실행한 후 새로고침해 주세요.';return}
+ if(!isAdmin)return;
+ $('kakaoUrl').value=contactSettings.kakao_url||'';$('bandUrl').value=contactSettings.band_url||'';
+ $('onlineEnabled').checked=!!contactSettings.online_enabled;$('noticeKo').value=contactSettings.notice_ko||'';$('noticeJa').value=contactSettings.notice_ja||'';
+ save.disabled=false;out.textContent='주소를 비워 두면 고객 화면에서 준비 중으로 표시됩니다.';
+}
+async function saveContactSettings(e){
+ e.preventDefault();if(!isAdmin||!contactSettings)return;const out=$('contactAdminStatus'),btn=$('contactSave');if(btn.disabled)return;
+ const kakaoRaw=$('kakaoUrl').value.trim(),bandRaw=$('bandUrl').value.trim(),kakao=validContactUrl(kakaoRaw,'kakao'),band=validContactUrl(bandRaw,'band');
+ if((kakaoRaw&&!kakao)||(bandRaw&&!band)){out.textContent='카카오톡은 pf.kakao.com, 밴드는 band.us의 https 주소를 입력해 주세요.';return}
+ const enable=$('onlineEnabled').checked,ko=$('noticeKo').value.trim(),ja=$('noticeJa').value.trim();
+ if(enable&&(!ko||!ja)){out.textContent='온라인 문의를 활성화하려면 한국어와 일본어 개인정보 수집·이용 안내를 모두 작성해 주세요.';return}
+ btn.disabled=true;out.textContent='저장 중…';
+ try{if(!await authenticate())throw Error('다시 로그인해 주세요.');
+ const rows=await request('/rest/v1/contact_settings?id=eq.1',{method:'PATCH',auth:true,headers:{Prefer:'return=representation'},body:{kakao_url:kakao,band_url:band,online_enabled:enable,notice_ko:ko,notice_ja:ja}});
+ if(!Array.isArray(rows)||rows.length!==1)throw Error('저장 권한을 확인해 주세요.');
+ if(!await loadContactSettings())throw Error('저장 확인을 위해 새로고침해 주세요.');out.textContent='저장했습니다. 홈페이지에 반영되었습니다.'}
+ catch(err){out.textContent='저장 실패: '+err.message}finally{btn.disabled=false}
+}
+async function loadInquiryAdmin(){
+ const out=$('inquiryAdminStatus'),list=$('inquiryAdminList');list.replaceChildren();if(!isAdmin)return;out.textContent='불러오는 중…';
+ try{
+ if(!await authenticate())throw Error('다시 로그인해 주세요.');
+ const rows=await request('/rest/v1/contact_inquiries?select=id,created_at,customer_name,customer_phone,product_name,message,status,locale&order=created_at.desc&limit=100',{auth:true,cache:'no-store'});
+ if(!isAdmin||$('adminModal').hidden)return;if(!Array.isArray(rows))throw Error('문의 정보를 불러오지 못했습니다.');
+ out.textContent=rows.length?rows.length+'건의 문의':'접수된 문의가 없습니다.';
+ for(const row of rows){
+  const card=make('article','inquiry-admin-card'),head=make('div','inquiry-admin-head'),title=make('strong','',row.customer_name),date=make('span','hint',new Date(row.created_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}));
+  head.append(title,date);card.append(head,make('p','',row.customer_phone),make('p','hint',row.product_name||'제품 선택 없음'),make('p','inquiry-admin-message',row.message));
+  const actions=make('div','toolbar'),state=make('select');state.setAttribute('aria-label','상담 상태');state.append(new Option('답변 대기','new'),new Option('상담 완료','done'));state.value=row.status;
+  const save=make('button','','상태 저장');save.type='button';save.onclick=async()=>{save.disabled=true;try{if(!await authenticate())throw Error('다시 로그인해 주세요.');const result=await request('/rest/v1/contact_inquiries?id=eq.'+encodeURIComponent(row.id),{method:'PATCH',auth:true,body:{status:state.value},headers:{Prefer:'return=representation'}});if(!result?.length)throw Error('저장 권한을 확인해 주세요.');out.textContent='상담 상태를 저장했습니다.'}catch(err){out.textContent='저장 실패: '+err.message}finally{save.disabled=false}};
+  const del=make('button','','문의 삭제');del.type='button';del.onclick=async()=>{if(!confirm('이 문의와 연락처를 영구 삭제할까요?'))return;del.disabled=true;try{if(!await authenticate())throw Error('다시 로그인해 주세요.');await request('/rest/v1/contact_inquiries?id=eq.'+encodeURIComponent(row.id),{method:'DELETE',auth:true});await loadInquiryAdmin()}catch(err){out.textContent='삭제 실패: '+err.message;del.disabled=false}};
+  actions.append(state,save,del);card.append(actions);list.append(card);
+ }
+ }catch(err){out.textContent='문의 관리용 데이터베이스를 연결한 후 사용하세요. ('+err.message+')'}
+}
+
+let phoneReturnFocus=null;
 function showPhoneInquiry(e){
- e?.preventDefault();
+ e?.preventDefault();phoneReturnFocus=document.activeElement;
  const ja=lang==='ja';
  $('phoneModalTitle').textContent=ja?'製品・お取引のお問い合わせ':'제품 및 거래 문의';
  $('phoneModalDesc').textContent=ja?'製品については下記の電話番号までお問い合わせください。':'제품에 관한 문의는 아래 번호로 연락해 주세요.';
  $('phoneDisplay').textContent=ja?'+82-10-3823-6637':'010-3823-6637';
+ $('phoneCall').href='tel:+821038236637';
  $('phoneCopy').textContent=ja?'電話番号をコピー':'전화번호 복사';
  $('phoneCall').textContent=ja?'電話する':'전화하기';
  $('phoneAddressLabel').textContent=ja?'会社所在地':'회사 주소';
@@ -755,9 +846,19 @@ function showPhoneInquiry(e){
  $('phoneCopyStatus').textContent='';
  $('phoneModal').hidden=false;$('phoneCopy').focus();
 }
-function closePhoneInquiry(){$('phoneModal').hidden=true}
+function closePhoneInquiry(){$('phoneModal').hidden=true;$('phoneDisplay').textContent='';$('phoneCall').removeAttribute('href');if(phoneReturnFocus?.isConnected)phoneReturnFocus.focus({preventScroll:true});phoneReturnFocus=null}
 function init(){ $('ko').onclick=()=>setLang('ko');$('ja').onclick=()=>setLang('ja');
- document.querySelectorAll('a[href^="tel:"]:not([data-direct-call]),a[href="#contact"]').forEach(a=>a.addEventListener('click',showPhoneInquiry));
+ $('contactPhone').onclick=showPhoneInquiry;
+ $('detailContact').onclick=e=>{e.preventDefault();selectedInquiryProduct=detailProduct?String(detailProduct.id):'';closeDetail();$('contact').scrollIntoView({block:'start'});$('contactPhone').focus({preventScroll:true})};
+ $('contactOnline').onclick=openOnlineInquiry;
+ $('contactKakao').onclick=()=>openContactLink('kakao');
+ $('contactBand').onclick=()=>openContactLink('band');
+ $('inquiryClose').onclick=closeOnlineInquiry;
+ $('inquiryModal').onclick=e=>{if(e.target===$('inquiryModal'))closeOnlineInquiry()};
+ $('inquiryForm').onsubmit=submitOnlineInquiry;
+ $('contactSettingsForm').onsubmit=saveContactSettings;
+ $('contactRefresh').onclick=loadContactAdmin;
+ $('inquiryRefresh').onclick=loadInquiryAdmin;
  initCatalogue();
  $('phoneClose').onclick=closePhoneInquiry;
  $('phoneModal').addEventListener('click',e=>{if(e.target===$('phoneModal'))closePhoneInquiry()});
@@ -777,13 +878,14 @@ function init(){ $('ko').onclick=()=>setLang('ko');$('ja').onclick=()=>setLang('
  $('zoomClose').onclick=closeZoom;
  $('zoomModal').onclick=e=>{if(e.target===$('zoomModal'))closeZoom()};
  document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!$('inquiryModal').hidden){closeOnlineInquiry();return}
   if(e.key==='Escape'&&!$('phoneModal').hidden){closePhoneInquiry();return}
   if(e.key==='Escape'){if(!$('zoomModal').hidden)closeZoom();else if(!$('detailModal').hidden)closeDetail();else if(!$('adminModal').hidden)closeAdmin()}
   if(!$('detailModal').hidden&&$('zoomModal').hidden&&e.key==='ArrowLeft'){$('detailPrev').click()}
   if(!$('detailModal').hidden&&$('zoomModal').hidden&&e.key==='ArrowRight'){$('detailNext').click()}
  });
  $('loginForm').onsubmit=async e=>{e.preventDefault();if(!configured)return status('서버 연결 설정을 먼저 완료해 주세요.');status('로그인 확인 중...');try{await signIn($('email').value.trim(),$('password').value);$('password').value='';status('관리자로 로그인했습니다.');showManage()}catch(err){status('로그인 실패: '+err.message)}};
- $('logout').onclick=async()=>{try{if(session)await request('/auth/v1/logout',{method:'POST',auth:true})}catch{}saveSession(null);isAdmin=false;showManage();status('로그아웃했습니다.')};
+ $('logout').onclick=async()=>{$('inquiryAdminList').replaceChildren();try{if(session)await request('/auth/v1/logout',{method:'POST',auth:true})}catch{}saveSession(null);isAdmin=false;showManage();status('로그아웃했습니다.')};
  $('refreshAnalytics').onclick=loadAnalytics;
  $('heroAdd').onclick=addHero; $('heroRefresh').onclick=loadHeroSlides;
  $('orderSave').onclick=saveOrder; $('orderReset').onclick=resetOrder;
@@ -796,6 +898,8 @@ function init(){ $('ko').onclick=()=>setLang('ko');$('ja').onclick=()=>setLang('
  try{session=JSON.parse(localStorage.getItem('daeun_session')||'null')}catch{};
  loadProducts();
  loadHeroSlides();
+ loadContactSettings();
  trackEvent('page_view');
 }
 init();
+
