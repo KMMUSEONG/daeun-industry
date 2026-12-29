@@ -512,3 +512,97 @@ html[data-screen="home"] .site-header{flex:none}
  .company-photo-editor{grid-template-columns:1fr;gap:18px}
  #companyPhotoForm .toolbar{gap:6px}
 }
+
+/* Fuller company and contact pages without artificial bottom whitespace. */
+html[data-screen="about"] body,html[data-screen="contact"] body{min-height:0}
+html[data-screen="about"] main#home,html[data-screen="contact"] main#home{flex:0 0 auto}
+#about.about,#contact.trade-contact-section{min-height:0;padding:48px 0 56px}
+#about .page-heading,#contact .trade-heading{margin-bottom:30px}
+#about .page-heading h2,#contact .trade-heading h2{font-size:clamp(30px,3.2vw,40px)}
+#about .about-inner{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);min-height:430px}
+#about .about-copy{padding:clamp(30px,4.2vw,64px)}
+#about .about-copy h3{font-size:clamp(29px,3.4vw,44px)}
+#about .about-copy h4{font-size:18px;margin:8px 0 24px}
+#about .about-copy p{font-size:17px;line-height:1.9;margin-bottom:30px}
+#about .about-image{min-height:400px}
+#about .about-figure img{object-position:center}
+#about .company-facts{padding:25px 0;margin:28px 0 0}
+#about .company-facts dt{font-size:14px}
+#about .company-facts dd{font-size:17px}
+.company-range{margin-top:39px}
+.company-range-head,.inquiry-guide-head{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:17px}
+.company-range-head h3,.inquiry-guide-head h3{font-size:25px;color:#253a32;word-break:keep-all}
+.company-range-all{color:#34604a;font-size:14px;font-weight:650;white-space:nowrap;border-bottom:1px solid #b0bdb0;padding:3px 0}
+.company-range-all:hover{color:#173d2b;border-color:#204936}
+.company-range-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.company-range-card{min-width:0;min-height:140px;border:1px solid #dedfd6;background:#f5f3ed;padding:16px 14px;display:grid;grid-template-columns:minmax(74px,29%) minmax(0,1fr) 10px;align-items:center;gap:12px;text-align:left;transition:background .18s,border-color .18s}
+.company-range-card:hover,.company-range-card:focus-visible{background:#e9eee6;border-color:#91a692}
+.company-range-photo{display:grid;place-items:center;min-width:0;height:94px;overflow:hidden}
+.company-range-photo img{width:100%;max-height:96px;object-fit:contain;mix-blend-mode:multiply;transform:rotate(-6deg)}
+.company-range-copy{min-width:0;display:flex;flex-direction:column;gap:6px}
+.company-range-copy strong{font-size:16px;color:#254634;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
+.company-range-copy small{font-size:13px;line-height:1.5;color:#637266;word-break:keep-all}
+.company-range-arrow{font-size:22px;color:#637e69;justify-self:end}
+.company-range-photo .water-mark{transform:rotate(-22deg) scale(.9)}
+#contact .trade-grid{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:20px}
+#contact .trade-phone{min-height:390px;padding:clamp(29px,4vw,52px)}
+#contact .trade-phone-icon{font-size:40px;margin-bottom:22px}
+#contact .trade-phone h3{font-size:32px}
+#contact .trade-phone p{font-size:16px;margin-bottom:29px}
+#contact .trade-phone-button{min-height:54px;font-size:17px}
+#contact .trade-methods{grid-template-rows:repeat(4,minmax(0,1fr));gap:10px}
+#contact .trade-method{min-height:98px;padding:17px 22px;gap:16px}
+#contact .trade-icon{width:51px;height:51px;flex-basis:51px}
+#contact .trade-method-copy strong{font-size:18px}
+#contact .trade-method-copy small{font-size:14px}
+#contact .trade-line-icon{background:#06c755;color:#fff;font-family:Arial,sans-serif;font-size:12px;letter-spacing:-.5px}
+#contact .trade-line-icon span{padding:5px 3px;border:1.5px solid #fff;border-radius:50%;line-height:1}
+.inquiry-guide{margin-top:34px;background:#f5f3ed;border:1px solid #e0e1d9;padding:25px 27px}
+.inquiry-guide-head{margin-bottom:19px}
+.inquiry-guide-head h3{font-size:22px}
+.inquiry-guide-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+.inquiry-guide-grid>div{border-left:1px solid #d9dcd2;padding:0 23px}
+.inquiry-guide-grid>div:first-child{border:0;padding-left:0}
+.inquiry-guide-grid strong{display:block;font-size:16px;color:#30513d;margin-bottom:6px}
+.inquiry-guide-grid p{font-size:14px;color:#647166;word-break:keep-all;line-height:1.6}
+#lineSetupHint a{color:#204936;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:1050px){.company-range-card{gap:8px;padding:13px 11px}.company-range-copy strong{font-size:15px}.company-range-copy small{font-size:12px}}
+@media(max-width:760px){
+ #about.about,#contact.trade-contact-section{padding:28px 0 34px}
+ #about .page-heading,#contact .trade-heading{margin-bottom:19px}
+ #about .page-heading h2,#contact .trade-heading h2{font-size:27px}
+ #about .about-inner{grid-template-columns:1fr;min-height:0}
+ #about .about-copy{padding:25px 22px}
+ #about .about-copy h3{font-size:29px}
+ #about .about-copy h4{font-size:16px;margin:6px 0 16px}
+ #about .about-copy p{font-size:15px;margin-bottom:21px}
+ #about .about-image{min-height:240px}
+ #about .company-facts{padding:0;margin-top:22px}
+ #about .company-facts dd{font-size:14px}
+ .company-range{margin-top:26px}
+ .company-range-head h3,.inquiry-guide-head h3{font-size:20px}
+ .company-range-all{font-size:12px}
+ .company-range-head,.inquiry-guide-head{margin-bottom:12px;gap:9px}
+ .company-range-grid{grid-template-columns:1fr;gap:8px}
+ .company-range-card{grid-template-columns:83px minmax(0,1fr) 14px;min-height:90px;padding:10px 13px;gap:12px}
+ .company-range-photo{height:68px}
+ .company-range-copy strong{font-size:15px}
+ #contact .trade-grid{grid-template-columns:1fr;gap:12px}
+ #contact .trade-phone{min-height:0;padding:23px 22px}
+ #contact .trade-phone-icon{font-size:30px;margin-bottom:12px}
+ #contact .trade-phone h3{font-size:25px}
+ #contact .trade-phone p{font-size:14px;margin-bottom:18px}
+ #contact .trade-phone-button{min-height:44px;font-size:15px}
+ #contact .trade-methods{gap:8px}
+ #contact .trade-method{min-height:78px;padding:12px;gap:11px}
+ #contact .trade-icon{width:40px;height:40px;flex-basis:40px}
+ #contact .trade-method-copy strong{font-size:15px}
+ #contact .trade-method-copy small{font-size:12px}
+ .inquiry-guide{margin-top:24px;padding:18px 16px}
+ .inquiry-guide-grid{grid-template-columns:1fr}
+ .inquiry-guide-grid>div{border:0;border-top:1px solid #d9dcd2;padding:12px 0}
+ .inquiry-guide-grid>div:first-child{padding-top:3px}
+ .inquiry-guide-grid>div:last-child{padding-bottom:0}
+ .inquiry-guide-grid strong{font-size:15px;margin-bottom:4px}
+ .inquiry-guide-grid p{font-size:13px}
+}

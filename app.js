@@ -872,22 +872,31 @@ async function deleteProduct(p){
 }
 
 /* Customer links and private online inquiries. */
-let contactSettings=null,selectedInquiryProduct='',inquiryReturnFocus=null,contactRequestVersion=0;
+let contactSettings=null,contactSupportsLine=false,selectedInquiryProduct='',inquiryReturnFocus=null,contactRequestVersion=0;
 function validContactUrl(value,kind){
- const raw=String(value||'').trim();if(!raw)return '';
- try{const u=new URL(raw),hosts=kind==='kakao'?['pf.kakao.com']:['band.us','www.band.us'];
+ const raw=String(value||'').trim();if(!raw||raw.length>500)return '';
+ try{const u=new URL(raw),hosts={kakao:['pf.kakao.com'],line:['lin.ee','line.me','page.line.me'],band:['band.us','www.band.us']}[kind]||[];
  return u.protocol==='https:'&&hosts.includes(u.hostname)&&!u.username&&!u.password&&!u.port&&u.pathname.length>1?u.href:''}catch{return ''}
 }
 function onlineIsEnabled(){return Boolean(contactSettings?.online_enabled&&String(contactSettings.notice_ko||'').trim()&&String(contactSettings.notice_ja||'').trim())}
 function renderContactMethods(){
- for(const [id,enabled] of [['contactOnline',onlineIsEnabled()],['contactKakao',!!validContactUrl(contactSettings?.kakao_url,'kakao')],['contactBand',!!validContactUrl(contactSettings?.band_url,'band')]]){$(id).disabled=!enabled;$(id+'State').hidden=enabled}
+ for(const [id,enabled] of [['contactOnline',onlineIsEnabled()],['contactKakao',!!validContactUrl(contactSettings?.kakao_url,'kakao')],['contactLine',!!validContactUrl(contactSettings?.line_url,'line')],['contactBand',!!validContactUrl(contactSettings?.band_url,'band')]]){$(id).disabled=!enabled;$(id+'State').hidden=enabled}
+ const parent=$('contactOnline').parentElement;
+ const order=lang==='ja'?['contactOnline','contactLine','contactKakao','contactBand']:['contactOnline','contactKakao','contactLine','contactBand'];
+ if(Array.from(parent.children).map(el=>el.id).join(',')!==order.join(','))order.forEach(id=>parent.append($(id)));
 }
 async function loadContactSettings(){
  const version=++contactRequestVersion;
- if(!configured){contactSettings=null;renderContactMethods();return false}
- try{const rows=await request('/rest/v1/contact_settings?select=kakao_url,band_url,online_enabled,notice_ko,notice_ja&id=eq.1',{cache:'no-store'});
- if(version!==contactRequestVersion)return !!contactSettings;contactSettings=Array.isArray(rows)?rows[0]||null:null}
- catch{if(version!==contactRequestVersion)return !!contactSettings;contactSettings=null}
+ if(!configured){contactSettings=null;contactSupportsLine=false;renderContactMethods();return false}
+ const baseColumns='kakao_url,band_url,online_enabled,notice_ko,notice_ja';
+ let rows=null,supportsLine=false;
+ try{rows=await request('/rest/v1/contact_settings?select='+baseColumns+',line_url&id=eq.1',{cache:'no-store'});supportsLine=true}
+ catch{
+  // Existing installations may not yet have the LINE column. Keep all previous inquiry channels available.
+  try{rows=await request('/rest/v1/contact_settings?select='+baseColumns+'&id=eq.1',{cache:'no-store'})}catch{}
+ }
+ if(version!==contactRequestVersion)return !!contactSettings;
+ contactSettings=Array.isArray(rows)?rows[0]||null:null;contactSupportsLine=!!contactSettings&&supportsLine;
  renderContactMethods();return !!contactSettings;
 }
 function openContactLink(kind){const url=validContactUrl(contactSettings?.[kind+'_url'],kind);if(url)window.open(url,'_blank','noopener,noreferrer')}
@@ -919,23 +928,24 @@ async function submitOnlineInquiry(e){
  finally{btn.disabled=false}
 }
 async function loadContactAdmin(){
- if(!isAdmin)return;const out=$('contactAdminStatus'),save=$('contactSave');save.disabled=true;out.textContent='문의 설정을 불러오는 중입니다…';
+ if(!isAdmin)return;const out=$('contactAdminStatus'),save=$('contactSave');save.disabled=true;$('lineUrl').disabled=true;$('lineSetupHint').hidden=true;out.textContent='문의 설정을 불러오는 중입니다…';
  if(!await authenticate()){out.textContent='다시 로그인해 주세요.';return}
  if(!await loadContactSettings()){out.textContent='문의 관리용 데이터베이스가 아직 연결되지 않았습니다. contact-setup.sql을 Supabase SQL Editor에서 한 번 실행한 후 새로고침해 주세요.';return}
  if(!isAdmin)return;
  $('kakaoUrl').value=contactSettings.kakao_url||'';$('bandUrl').value=contactSettings.band_url||'';
+ $('lineUrl').value=contactSettings.line_url||'';$('lineUrl').disabled=!contactSupportsLine;$('lineSetupHint').hidden=contactSupportsLine;
  $('onlineEnabled').checked=!!contactSettings.online_enabled;$('noticeKo').value=contactSettings.notice_ko||'';$('noticeJa').value=contactSettings.notice_ja||'';
  save.disabled=false;out.textContent='주소를 비워 두면 고객 화면에서 준비 중으로 표시됩니다.';
 }
 async function saveContactSettings(e){
  e.preventDefault();if(!isAdmin||!contactSettings)return;const out=$('contactAdminStatus'),btn=$('contactSave');if(btn.disabled)return;
- const kakaoRaw=$('kakaoUrl').value.trim(),bandRaw=$('bandUrl').value.trim(),kakao=validContactUrl(kakaoRaw,'kakao'),band=validContactUrl(bandRaw,'band');
- if((kakaoRaw&&!kakao)||(bandRaw&&!band)){out.textContent='카카오톡은 pf.kakao.com, 밴드는 band.us의 https 주소를 입력해 주세요.';return}
+ const kakaoRaw=$('kakaoUrl').value.trim(),bandRaw=$('bandUrl').value.trim(),lineRaw=contactSupportsLine?$('lineUrl').value.trim():'',kakao=validContactUrl(kakaoRaw,'kakao'),band=validContactUrl(bandRaw,'band'),line=validContactUrl(lineRaw,'line');
+ if((kakaoRaw&&!kakao)||(bandRaw&&!band)||(lineRaw&&!line)){out.textContent='카카오톡(pf.kakao.com), LINE(lin.ee 또는 line.me), 밴드(band.us)의 올바른 https 상담 주소를 입력해 주세요.';return}
  const enable=$('onlineEnabled').checked,ko=$('noticeKo').value.trim(),ja=$('noticeJa').value.trim();
  if(enable&&(!ko||!ja)){out.textContent='온라인 문의를 활성화하려면 한국어와 일본어 개인정보 수집·이용 안내를 모두 작성해 주세요.';return}
  btn.disabled=true;out.textContent='저장 중…';
  try{if(!await authenticate())throw Error('다시 로그인해 주세요.');
- const rows=await request('/rest/v1/contact_settings?id=eq.1',{method:'PATCH',auth:true,headers:{Prefer:'return=representation'},body:{kakao_url:kakao,band_url:band,online_enabled:enable,notice_ko:ko,notice_ja:ja}});
+ const rows=await request('/rest/v1/contact_settings?id=eq.1',{method:'PATCH',auth:true,headers:{Prefer:'return=representation'},body:{kakao_url:kakao,band_url:band,...(contactSupportsLine?{line_url:line}:{}),online_enabled:enable,notice_ko:ko,notice_ja:ja}});
  if(!Array.isArray(rows)||rows.length!==1)throw Error('저장 권한을 확인해 주세요.');
  if(!await loadContactSettings())throw Error('저장 확인을 위해 새로고침해 주세요.');out.textContent='저장했습니다. 홈페이지에 반영되었습니다.'}
  catch(err){out.textContent='저장 실패: '+err.message}finally{btn.disabled=false}
@@ -980,6 +990,7 @@ function init(){ $('ko').onclick=()=>setLang('ko');$('ja').onclick=()=>setLang('
  $('detailContact').onclick=e=>{e.preventDefault();selectedInquiryProduct=detailProduct?String(detailProduct.id):'';closeDetail();setPublicScreen('contact',{push:true});$('contactPhone').focus({preventScroll:true})};
  $('contactOnline').onclick=openOnlineInquiry;
  $('contactKakao').onclick=()=>openContactLink('kakao');
+ $('contactLine').onclick=()=>openContactLink('line');
  $('contactBand').onclick=()=>openContactLink('band');
  $('inquiryClose').onclick=closeOnlineInquiry;
  $('inquiryModal').onclick=e=>{if(e.target===$('inquiryModal'))closeOnlineInquiry()};

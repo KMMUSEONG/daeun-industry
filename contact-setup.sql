@@ -12,11 +12,13 @@ create table if not exists public.contact_settings (
  notice_ja text not null default '' check (char_length(notice_ja) <= 3000),
  check (not online_enabled or (length(trim(notice_ko)) > 0 and length(trim(notice_ja)) > 0))
 );
+alter table public.contact_settings add column if not exists line_url text not null default ''
+ check (char_length(line_url) <= 500 and (line_url = '' or line_url ~ '^https://(lin[.]ee|line[.]me|page[.]line[.]me)/[^[:space:]]+$'));
 insert into public.contact_settings(id) values (1) on conflict (id) do nothing;
 alter table public.contact_settings enable row level security;
 revoke all on public.contact_settings from public, anon, authenticated;
 grant select on public.contact_settings to anon, authenticated;
-grant update (kakao_url,band_url,online_enabled,notice_ko,notice_ja) on public.contact_settings to authenticated;
+grant update (kakao_url,band_url,line_url,online_enabled,notice_ko,notice_ja) on public.contact_settings to authenticated;
 drop policy if exists daeun_contact_public_read on public.contact_settings;
 create policy daeun_contact_public_read on public.contact_settings for select to anon, authenticated using (id = 1);
 drop policy if exists daeun_contact_admin_update on public.contact_settings;
