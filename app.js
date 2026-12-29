@@ -364,11 +364,28 @@ const normalizeQuery=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/\
 function updateCategoryPhotos(){
  document.querySelectorAll('[data-photo-id]').forEach(img=>{let p=products.find(p=>String(p.id)===img.dataset.photoId&&photoPaths(p.image_path).length)||products.find(p=>productCategory(p)===img.dataset.photoCategory&&photoPaths(p.image_path).length);const paths=photoPaths(p?.image_path);if(paths.length){img.src=imageUrl(paths[Number(img.dataset.photoIndex)||0]||paths[0]);img.alt=(productName(p)|| (lang==='ko'?'농업용 제품':'農業用製品'))+(lang==='ko'?' 제품 사진':' 製品写真');img.hidden=false}else{img.removeAttribute('src');img.hidden=true}});
 }
-function chooseCatalogueCategory(c,scroll=true){catalogueCategory=c;$('productSearch').value='';applyFilters();if(scroll)$('products').scrollIntoView({block:'start'})}
+/* Separate, linkable public screens; preserve catalogue, admin and modal logic. */
+const publicScreens=new Set(['home','products','about','contact']);
+function screenFromHash(){const screen=location.hash.slice(1);return publicScreens.has(screen)?screen:'home'}
+function rememberCatalogue(){if(document.documentElement.dataset.screen==='products')history.replaceState({...history.state,category:catalogueCategory,query:$('productSearch').value},'')}
+function setPublicScreen(screen,{push=false,focus=false,restore=false}={}){
+ if(!publicScreens.has(screen))screen='home';
+ const previous=document.documentElement.dataset.screen;
+ if(push&&screen!==previous)history.pushState({screen,category:catalogueCategory,query:$('productSearch').value},'','#'+screen);
+ document.documentElement.dataset.screen=screen;
+ document.querySelectorAll('#nav a').forEach(a=>{if(a.getAttribute('href')==='#'+screen)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ $('nav').classList.remove('open');$('menuToggle').setAttribute('aria-expanded','false');
+ if(screen==='products'){
+  if(restore){const s=history.state||{};catalogueCategory=categoryDefs.some(([c])=>c===s.category)?s.category:'all';$('productSearch').value=typeof s.query==='string'?s.query:''}
+  applyFilters();rememberCatalogue();
+ }else {$('productSearch').value=''}
+ if(previous!==screen||push||focus){window.scrollTo({top:0,left:0,behavior:'instant'});if(focus&&screen!=='home')$(screen).focus({preventScroll:true})}
+}
+function chooseCatalogueCategory(c,navigate=true){catalogueCategory=c;$('productSearch').value='';if(navigate)setPublicScreen('products',{push:true,focus:true});else applyFilters()}
 function applyFilters(){
  const q=normalizeQuery($('productSearch').value),cards=[...$('cards').querySelectorAll('.card')],present=new Set(cards.map(el=>el.dataset.category));
- if(catalogueCategory!=='all'&&!present.has(catalogueCategory))catalogueCategory='all';
- $('categoryFilters').replaceChildren(...categoryDefs.filter(([c])=>c==='all'||present.has(c)).map(([c,ko,ja])=>{const b=make('button',c===catalogueCategory?'active':'',lang==='ko'?ko:ja);b.type='button';b.setAttribute('aria-pressed',String(catalogueCategory===c));b.onclick=()=>{catalogueCategory=c;applyFilters()};return b}));
+ if(cards.length&&catalogueCategory!=='all'&&!present.has(catalogueCategory))catalogueCategory='all';
+ $('categoryFilters').replaceChildren(...categoryDefs.filter(([c])=>c==='all'||present.has(c)).map(([c,ko,ja])=>{const b=make('button',c===catalogueCategory?'active':'',lang==='ko'?ko:ja);b.type='button';b.setAttribute('aria-pressed',String(catalogueCategory===c));b.onclick=()=>{catalogueCategory=c;applyFilters();rememberCatalogue()};return b}));
  let count=0;cards.forEach((card,i)=>{const p=products[i];const text=normalizeQuery([p.name_ko,p.name_ja,p.spec_ko,p.spec_ja,p.pot_spec_ko,p.pot_spec_ja,p.description_ko,p.description_ja].join(' '));const ok=(!q||text.includes(q))&&(catalogueCategory==='all'||card.dataset.category===catalogueCategory);card.hidden=!ok;if(ok)count++});
  const cat=categoryDefs.find(c=>c[0]===catalogueCategory)||categoryDefs[0];
  $('categoryHeading').textContent=catalogueCategory==='all'?(q?(lang==='ko'?'검색 결과':'検索結果'):(lang==='ko'?'제품 소개':'製品紹介')):cat[lang==='ko'?1:2];
@@ -381,11 +398,15 @@ function applyFilters(){
 function initCatalogue(){
  document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>chooseCatalogueCategory(b.dataset.category));
  $('heroLink').onclick=()=>chooseCatalogueCategory('all');
- $('headerSearch').onsubmit=e=>{e.preventDefault();catalogueCategory='all';applyFilters();$('products').scrollIntoView({block:'start'})};
- $('productSearch').oninput=()=>{catalogueCategory='all';applyFilters()};
- $('clearSearch').onclick=()=>{$('productSearch').value='';applyFilters()};
+ $('headerSearch').onsubmit=e=>{e.preventDefault();catalogueCategory='all';setPublicScreen('products',{push:true,focus:true})};
+ $('productSearch').oninput=()=>{catalogueCategory='all';if(document.documentElement.dataset.screen==='products'){applyFilters();rememberCatalogue()}};
+ $('clearSearch').onclick=()=>{$('productSearch').value='';applyFilters();rememberCatalogue()};
  $('menuToggle').onclick=()=>{const open=$('nav').classList.toggle('open');$('menuToggle').setAttribute('aria-expanded',String(open))};
- document.querySelectorAll('#nav a').forEach(a=>a.addEventListener('click',()=>{$('nav').classList.remove('open');$('menuToggle').setAttribute('aria-expanded','false')}));
+ document.querySelectorAll('a[href="#home"],a[href="#products"],a[href="#about"],a[href="#contact"]').forEach(a=>{if(a.id==='detailContact')return;a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();const screen=a.getAttribute('href').slice(1);if(screen==='products')chooseCatalogueCategory('all');else setPublicScreen(screen,{push:true,focus:true})})});
+ const restoreScreen=()=>setPublicScreen(screenFromHash(),{restore:true});
+ window.addEventListener('popstate',restoreScreen);window.addEventListener('hashchange',restoreScreen);
+ setPublicScreen(screenFromHash(),{restore:true});
+ if(location.hash&&publicScreens.has(location.hash.slice(1)))window.addEventListener('load',()=>window.scrollTo({top:0,left:0,behavior:'instant'}),{once:true});
 }
 function render(){
  document.documentElement.lang=lang;
@@ -849,7 +870,7 @@ function showPhoneInquiry(e){
 function closePhoneInquiry(){$('phoneModal').hidden=true;$('phoneDisplay').textContent='';$('phoneCall').removeAttribute('href');if(phoneReturnFocus?.isConnected)phoneReturnFocus.focus({preventScroll:true});phoneReturnFocus=null}
 function init(){ $('ko').onclick=()=>setLang('ko');$('ja').onclick=()=>setLang('ja');
  $('contactPhone').onclick=showPhoneInquiry;
- $('detailContact').onclick=e=>{e.preventDefault();selectedInquiryProduct=detailProduct?String(detailProduct.id):'';closeDetail();$('contact').scrollIntoView({block:'start'});$('contactPhone').focus({preventScroll:true})};
+ $('detailContact').onclick=e=>{e.preventDefault();selectedInquiryProduct=detailProduct?String(detailProduct.id):'';closeDetail();setPublicScreen('contact',{push:true});$('contactPhone').focus({preventScroll:true})};
  $('contactOnline').onclick=openOnlineInquiry;
  $('contactKakao').onclick=()=>openContactLink('kakao');
  $('contactBand').onclick=()=>openContactLink('band');
