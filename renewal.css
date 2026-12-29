@@ -468,3 +468,47 @@ main#home{flex:1 0 auto;min-width:0}
  .company-facts dd{font-size:14px}
 }
 @media(max-width:350px){.category{grid-template-columns:45px minmax(0,1fr);gap:4px}.category:after{display:none}.category-image{width:45px}.category strong{font-size:12px}}
+
+/* Compact home shortcuts. Content ends naturally above the common footer. */
+html[data-screen="home"] body{min-height:0}
+html[data-screen="home"] main#home{flex:0 0 auto}
+html[data-screen="home"] .site-header{flex:none}
+.home-products{padding-bottom:30px}
+.home-shortcuts{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px;padding:0 0 40px}
+.home-shortcut{position:relative;display:flex;align-items:stretch;min-height:205px;overflow:hidden;border:1px solid #e0e3da;text-decoration:none;transition:background .18s,border-color .18s}
+.home-company{background:#f5f3ed}
+.home-shortcut-copy{position:relative;z-index:1;min-width:0;padding:27px 29px 26px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.home-shortcut h2{font-size:24px;line-height:1.3;color:#253a32;word-break:keep-all;letter-spacing:-.045em}
+.home-shortcut h2:before{content:"";display:block;width:31px;height:2px;background:var(--page-bronze);margin-bottom:11px}
+.home-shortcut p{color:#5c685f;font-size:14px;line-height:1.7;word-break:keep-all;margin:9px 0 16px}
+.home-shortcut-link{display:inline-block;color:#224c36;font-size:14px;font-weight:700;border-bottom:1px solid #a3b4a6;padding-bottom:4px;line-height:1.45}
+.home-company .home-shortcut-copy{flex:1}
+.home-company-photo{flex:0 0 37%;position:relative;overflow:hidden;margin:12px 12px 12px 0;background:#e2e7dd}
+.home-company-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.home-company:hover,.home-company:focus-visible{background:#eeeee5;border-color:#a1b2a2}
+.home-contact{background:#e8eee6;border-color:#dce4d8}
+.home-contact:hover,.home-contact:focus-visible{background:#e0e9dd;border-color:#97ad99}
+.home-contact .home-shortcut-copy{width:100%}
+.home-contact .home-shortcut-link{color:#204936}
+.company-photo-editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:23px;align-items:start}
+.company-admin-visual{min-width:0}
+.company-admin-visual img{width:100%;height:auto;aspect-ratio:1.5;object-fit:contain;background:#f5f3ed;border:1px solid #dbe3d8;padding:6px}
+.company-admin-visual .hint{margin:8px 0 0}
+#companyPhotoForm{display:grid;gap:12px}
+#companyPhotoForm .toolbar{display:flex;flex-wrap:wrap;gap:7px}
+#companyPhotoStatus{min-height:40px;word-break:keep-all;overflow-wrap:anywhere}
+#companyPhotoForm button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:1050px){.home-shortcut-copy{padding:23px 22px}.home-shortcut h2{font-size:22px}.home-company-photo{flex-basis:34%}}
+@media(max-width:760px){
+ .home-products{padding-bottom:22px}
+ .home-shortcuts{grid-template-columns:1fr;gap:9px;padding-bottom:30px}
+ .home-shortcut{min-height:150px}
+ .home-shortcut-copy{padding:19px 18px}
+ .home-shortcut h2{font-size:20px}
+ .home-shortcut h2:before{margin-bottom:8px}
+ .home-shortcut p{font-size:13px;margin:7px 0 12px}
+ .home-shortcut-link{font-size:13px}
+ .home-company-photo{flex-basis:34%;margin:9px 9px 9px 0}
+ .company-photo-editor{grid-template-columns:1fr;gap:18px}
+ #companyPhotoForm .toolbar{gap:6px}
+}

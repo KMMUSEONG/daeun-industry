@@ -412,6 +412,7 @@ function render(){
  document.documentElement.lang=lang;
  if(window.DAEUN_HERO?.updateAlt)window.DAEUN_HERO.updateAlt();
  document.querySelectorAll('[data-ko]').forEach(e=>{e.innerHTML=e.dataset[lang]});
+ updateCompanyPhotoText();
  ['ko','ja'].forEach(l=>{$(l).classList.toggle('active',l===lang);$(l).setAttribute('aria-pressed',String(l===lang))});
  const cards=$('cards');cards.replaceChildren();
  if(!products.length){applyFilters();return}
@@ -574,14 +575,119 @@ async function authenticate(){if(!session)return false;
 
 // 메인 사진은 Supabase hero_slides 테이블에 저장합니다. 테이블 설치 전에는 기본 사진을 표시합니다.
 let heroItems=[];
+// A dedicated company photo row uses the already-authorized hero_slides storage.
+// The reserved path prefix keeps it separate from the public carousel and its editor.
+const COMPANY_PHOTO_PREFIX='company-intro-';
+const COMPANY_PHOTO_ORDER=900000;
+const COMPANY_PHOTO_DEFAULT='./hero-2.webp';
+let companyPhotoItem=null,companyPhotoReady=false,companyPhotoBusy=false,companyDraftUrl='';
+function isCompanyPhoto(row){return typeof row?.image_path==='string'&&row.image_path.startsWith(COMPANY_PHOTO_PREFIX)}
+function companyPhotoUrl(){return companyPhotoItem?imageUrl(companyPhotoItem.image_path):COMPANY_PHOTO_DEFAULT}
+function companyPhotoAlt(custom){return lang==='ko'?(custom?'대운산업 회사 소개 사진':'딸기 모종 육묘 모습'):(custom?'大運産業の会社紹介写真':'イチゴ育苗の様子')}
+function updateCompanyPhotoText(){
+ document.querySelectorAll('[data-company-photo]').forEach(img=>{img.alt=companyPhotoAlt(!!companyPhotoItem&&img.dataset.fallback!=='true')});
+ const img=document.querySelector('#about [data-company-photo]');
+ $('companyPhotoCaption').textContent=lang==='ko'?(companyPhotoItem&&img?.dataset.fallback!=='true'?'회사 소개 사진':'딸기 육묘 모습'):(companyPhotoItem&&img?.dataset.fallback!=='true'?'会社紹介写真':'イチゴ育苗の様子');
+}
+function renderCompanyPhoto(){
+ const url=companyPhotoUrl();
+ document.querySelectorAll('[data-company-photo]').forEach(img=>{
+  img.dataset.fallback='false';
+  img.onerror=()=>{if(img.getAttribute('src')===COMPANY_PHOTO_DEFAULT)return;img.dataset.fallback='true';img.src=COMPANY_PHOTO_DEFAULT;updateCompanyPhotoText()};
+  img.src=url;
+ });
+ updateCompanyPhotoText();
+ if(isAdmin)renderCompanyPhotoAdmin();
+}
+function renderCompanyPhotoAdmin(){
+ const input=$('companyPhotoFile'),preview=$('companyPhotoPreview');
+ if(!companyDraftUrl){preview.src=companyPhotoUrl();preview.alt='현재 회사 소개 사진';$('companyPhotoLabel').textContent=companyPhotoItem?'현재 등록된 사진':'현재 기본 사진'}
+ $('companyPhotoSave').disabled=companyPhotoBusy||!companyPhotoReady||!input.files.length||!companyDraftUrl;
+ $('companyPhotoCancel').disabled=companyPhotoBusy||!input.files.length;
+ $('companyPhotoReset').disabled=companyPhotoBusy||!companyPhotoReady||!companyPhotoItem;
+ $('companyPhotoRefresh').disabled=companyPhotoBusy;
+ input.disabled=companyPhotoBusy||!companyPhotoReady;
+}
+function clearCompanyPhotoDraft(){
+ if(companyDraftUrl){URL.revokeObjectURL(companyDraftUrl);companyDraftUrl=''}
+ $('companyPhotoFile').value='';
+ renderCompanyPhotoAdmin();
+}
+function chooseCompanyPhoto(){
+ const input=$('companyPhotoFile'),file=input.files[0],out=$('companyPhotoStatus');
+ if(companyDraftUrl)URL.revokeObjectURL(companyDraftUrl);
+ companyDraftUrl='';
+ if(!file){renderCompanyPhotoAdmin();return}
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024||!file.size){
+  input.value='';out.textContent='JPG, PNG, WEBP 형식의 5MB 이하 사진을 선택해 주세요.';renderCompanyPhotoAdmin();return
+ }
+ const url=URL.createObjectURL(file);companyDraftUrl=url;
+ const preview=$('companyPhotoPreview');
+ preview.src=url;preview.alt='새로 선택한 회사 소개 사진';
+ $('companyPhotoLabel').textContent='선택한 사진 미리보기 (저장 전)';
+ out.textContent='미리보기를 확인한 후 사진 저장하기를 눌러 주세요.';
+ renderCompanyPhotoAdmin();
+}
+async function loadCompanyPhotoAdmin(){
+ if(!isAdmin)return;
+ clearCompanyPhotoDraft();$('companyPhotoStatus').textContent='현재 사진을 불러오는 중입니다…';
+ const ok=await loadHeroSlides();
+ $('companyPhotoStatus').textContent=ok?'새 사진을 선택하여 저장할 수 있습니다.':'사진 정보를 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.';
+ renderCompanyPhotoAdmin();
+}
+async function saveCompanyPhoto(e){
+ e.preventDefault();
+ if(!isAdmin||companyPhotoBusy||!companyPhotoReady||!companyDraftUrl)return;
+ const file=$('companyPhotoFile').files[0];if(!file)return;
+ companyPhotoBusy=true;renderCompanyPhotoAdmin();
+ const out=$('companyPhotoStatus');out.textContent='사진을 저장하는 중입니다…';
+ const previous=companyPhotoItem;let newPath='';
+ try{
+  if(!await authenticate())throw Error('관리자 로그인이 필요합니다. 다시 로그인해 주세요.');
+  newPath=await uploadImage(file,COMPANY_PHOTO_PREFIX);
+  const rows=await request(previous?'/rest/v1/hero_slides?id=eq.'+encodeURIComponent(previous.id):'/rest/v1/hero_slides',{
+   method:previous?'PATCH':'POST',auth:true,body:previous?{image_path:newPath}:{image_path:newPath,sort_order:COMPANY_PHOTO_ORDER},headers:{Prefer:'return=representation'}});
+  const saved=Array.isArray(rows)?rows.find(row=>row.image_path===newPath):null;
+  if(!saved)throw Error('저장 결과를 확인하지 못했습니다.');
+  companyPhotoItem=saved;clearCompanyPhotoDraft();renderCompanyPhoto();
+  if(previous&&previous.image_path!==newPath)await removeImage(previous.image_path);
+  out.textContent='저장했습니다. 홈페이지와 회사 소개에 반영되었습니다.';
+ }catch(err){
+  // A failed response may still mean a successful write. Confirm the saved row before cleanup.
+  const checked=newPath?await loadHeroSlides():false;
+  if(checked&&companyPhotoItem?.image_path===newPath){clearCompanyPhotoDraft();out.textContent='저장되었습니다. 홈페이지에 반영되었습니다.'}
+  else{if(checked&&newPath)await removeImage(newPath);out.textContent='저장하지 못했습니다: '+err.message}
+ }finally{companyPhotoBusy=false;renderCompanyPhotoAdmin()}
+}
+async function resetCompanyPhoto(){
+ if(!isAdmin||companyPhotoBusy||!companyPhotoReady||!companyPhotoItem)return;
+ if(!confirm('기본 사진으로 되돌릴까요? 현재 등록한 회사 소개 사진은 제거됩니다.'))return;
+ companyPhotoBusy=true;renderCompanyPhotoAdmin();const old=companyPhotoItem,out=$('companyPhotoStatus');out.textContent='기본 사진으로 복원하는 중입니다…';
+ try{
+  if(!await authenticate())throw Error('관리자 로그인이 필요합니다. 다시 로그인해 주세요.');
+  const removed=await request('/rest/v1/hero_slides?id=eq.'+encodeURIComponent(old.id),{method:'DELETE',auth:true,headers:{Prefer:'return=representation'}});
+  if(!Array.isArray(removed)||!removed.some(row=>String(row.id)===String(old.id)))throw Error('복원 결과를 확인하지 못했습니다.');
+  companyPhotoItem=null;clearCompanyPhotoDraft();renderCompanyPhoto();await removeImage(old.image_path);
+  out.textContent='기본 사진으로 복원했습니다.';
+ }catch(err){await loadHeroSlides();out.textContent='복원 상태를 확인해 주세요: '+err.message}
+ finally{companyPhotoBusy=false;renderCompanyPhotoAdmin()}
+}
 async function loadHeroSlides(){
- if(!configured)return;
+ if(!configured)return false;
  try{
   const data=await request('/rest/v1/hero_slides?select=id,image_path,sort_order&order=sort_order.asc,id.asc');
-  heroItems=Array.isArray(data)?data:[];
-  if(heroItems.length&&window.DAEUN_HERO)window.DAEUN_HERO.render(heroItems.map(p=>imageUrl(p.image_path)));
+  if(!Array.isArray(data))throw Error('사진 목록을 불러오지 못했습니다.');
+  companyPhotoItem=data.find(isCompanyPhoto)||null;
+  heroItems=data.filter(row=>!isCompanyPhoto(row));
+  companyPhotoReady=true;
+  if(window.DAEUN_HERO)window.DAEUN_HERO.render(heroItems.length?heroItems.map(p=>imageUrl(p.image_path)):['./hero-1.webp','./hero-2.webp','./hero-3.webp']);
+  renderCompanyPhoto();
   if(isAdmin)renderHeroAdmin();
- }catch(e){if(isAdmin){$('heroAdminStatus').textContent='사진 관리 기능을 사용하려면 먼저 제공된 hero-slides-setup.sql을 Supabase에서 한 번 실행해야 합니다. ('+e.message+')'}else console.debug('메인 사진 기본값 사용:',e.message)}
+  return true;
+ }catch(e){
+  companyPhotoReady=false;if(isAdmin){$('heroAdminStatus').textContent='사진 목록을 불러오지 못했습니다. ('+e.message+')';renderCompanyPhotoAdmin()}else console.debug('메인 사진 기본값 사용:',e.message);
+  return false;
+ }
 }
 function renderHeroAdmin(){
  const root=$('heroAdminList');if(!root)return;root.replaceChildren();
@@ -657,6 +763,7 @@ function showAdminPage(page,force=false){
  $('adminMain').scrollTop=0;
  if(page==='analytics')loadAnalytics();
  if(page==='hero')loadHeroSlides();
+ if(page==='company')loadCompanyPhotoAdmin();
  if(page==='contact')loadContactAdmin();
  if(page==='inquiries')loadInquiryAdmin();
  if(page==='products')renderAdmin();
@@ -733,8 +840,8 @@ function editProduct(p){
  $('imageFile').value='';$('imagePreview').hidden=true;
  $('adminMain').scrollTop=0;
 }
-async function uploadImage(file){if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('JPG, PNG, WEBP 사진만 업로드할 수 있습니다.');if(file.size>5*1024*1024)throw Error('사진 크기는 5MB 이하로 선택해 주세요.');
- const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type],path=crypto.randomUUID()+'.'+ext;
+async function uploadImage(file,prefix=''){if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('JPG, PNG, WEBP 사진만 업로드할 수 있습니다.');if(file.size>5*1024*1024)throw Error('사진 크기는 5MB 이하로 선택해 주세요.');
+ const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type],path=prefix+crypto.randomUUID()+'.'+ext;
  const res=await fetch(base+'/storage/v1/object/product-images/'+path,{method:'POST',headers:{...getAuthHeaders(true),'Content-Type':file.type,'x-upsert':'false'},body:file});
  if(!res.ok){let e={};try{e=await res.json()}catch{}throw Error(e.message||'사진 업로드에 실패했습니다. 저장소 정책을 확인하세요.')};return path}
 async function removeImage(path){if(!path)return;try{await request('/storage/v1/object/product-images',{method:'DELETE',auth:true,body:{prefixes:[path]}})}catch(e){console.warn('이전 사진 정리 실패:',e)}}
@@ -909,6 +1016,11 @@ function init(){ $('ko').onclick=()=>setLang('ko');$('ja').onclick=()=>setLang('
  $('logout').onclick=async()=>{$('inquiryAdminList').replaceChildren();try{if(session)await request('/auth/v1/logout',{method:'POST',auth:true})}catch{}saveSession(null);isAdmin=false;showManage();status('로그아웃했습니다.')};
  $('refreshAnalytics').onclick=loadAnalytics;
  $('heroAdd').onclick=addHero; $('heroRefresh').onclick=loadHeroSlides;
+ $('companyPhotoFile').onchange=chooseCompanyPhoto;
+ $('companyPhotoForm').onsubmit=saveCompanyPhoto;
+ $('companyPhotoCancel').onclick=()=>{clearCompanyPhotoDraft();$('companyPhotoStatus').textContent='사진 선택을 취소했습니다.'};
+ $('companyPhotoRefresh').onclick=loadCompanyPhotoAdmin;
+ $('companyPhotoReset').onclick=resetCompanyPhoto;
  $('orderSave').onclick=saveOrder; $('orderReset').onclick=resetOrder;
  $('newProduct').onclick=()=>editProduct(null);$('cancelEdit').onclick=()=>showAdminPage('products');$('productForm').onsubmit=saveProduct;
  document.querySelectorAll('[data-admin-page]').forEach(b=>b.onclick=()=>b.dataset.adminPage==='edit'?editProduct(null):showAdminPage(b.dataset.adminPage));
